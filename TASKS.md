@@ -1,0 +1,27 @@
+# TASKS
+
+Build order. Tick an item only after its tests pass and it is committed.
+
+## Setup
+- [ ] Project scaffold (folder layout, git, package.json)
+- [ ] Read CASHBOOK_REQUIREMENTS.md and design-reference.png
+
+## Modules
+- [ ] 1. Database + calculation module, with tests
+- [ ] 2. Theme tokens (light & dark) + base components
+- [ ] 3. Dashboard (balance block, tabs, history, empty state, period picker)
+- [ ] 4. Add / Edit / Delete transaction + validation
+- [ ] 5. Account breakdown sheet, search & filter, category quick-assign
+- [ ] 6. Categories screen
+- [ ] 7. Reports screen with 6-month comparison
+- [ ] 8. PDF export (section 13)
+- [ ] 9. Excel export (section 14) with live formulas
+- [ ] 10. Backup and restore
+- [ ] 11. PIN lock and Settings (theme switch)
+- [ ] 12. Android shell (Capacitor, back button, relock, icon)
+
+## Release
+- [ ] Debug APK -> release/Cashbook-debug.apk
+- [ ] Signed release APK -> release/Cashbook.apk (+ KEYSTORE_INFO.txt)
+- [ ] Verify APK (exists, size, no INTERNET permission)
+- [ ] Final report + QUESTIONS.md
