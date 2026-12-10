@@ -1,12 +1,14 @@
 // Search and filter sheet, opened from the right header icon.
 
-import { ACCOUNTS, resolveCategoryName, sortNewestFirst } from '../calc.js';
+import { resolveCategoryName, sortNewestFirst } from '../calc.js';
+import { withUsed } from '../accounts.js';
 import { formatNumber, formatDateShort } from '../format.js';
 import { esc, el, openSheet } from '../ui.js';
 import { openTransactionSheet } from './transaction.js';
 
 export function openSearchSheet(state) {
   const filters = { text: '', type: 'all', categoryId: 'all', account: 'all' };
+  const accountOptions = withUsed(state.accounts || [], state.transactions);
   const node = el(`
     <div>
       <div class="sheet-handle"></div>
@@ -37,7 +39,7 @@ export function openSearchSheet(state) {
         <label class="field-label caps-sm" for="f-acc">Account</label>
         <select id="f-acc">
           <option value="all">All accounts</option>
-          ${ACCOUNTS.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}
+          ${accountOptions.map((a) => `<option value="${esc(a)}">${esc(a)}</option>`).join('')}
         </select>
       </div>
 

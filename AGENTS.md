@@ -2,8 +2,8 @@
 
 ## What this is
 Cashbook: an offline Android expense app (Capacitor shell + plain HTML/CSS/vanilla JS).
-App id `com.aadi.cashbook`, name `Cashbook`. Currency PKR, whole rupees only.
-Four fixed accounts: Cash, Bank, Easypaisa, JazzCash.
+App id `com.aadi.cashbook`, shown as "Hisabuna Kitabuna". Currency PKR, whole rupees.
+Accounts: Cash is the default; every other name is user-defined (settings key `accounts`).
 
 ## Golden rules
 1. `CASHBOOK_REQUIREMENTS.md` is the source of truth for behaviour. `design-reference.png` is the source of truth for visuals. If they disagree, the screenshot wins for visuals, the document for behaviour.

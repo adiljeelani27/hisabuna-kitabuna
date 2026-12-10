@@ -2,7 +2,7 @@
 // they simply show as Uncategorized.
 
 import { add, put, del } from '../db.js';
-import { esc, toast, confirmSheet } from '../ui.js';
+import { esc, toast, confirmSheet, inputSheet } from '../ui.js';
 
 function emitChanged() {
   document.dispatchEvent(new Event('cashbook:data-changed'));
@@ -62,11 +62,16 @@ export async function renderCategories(root, state) {
     if (!cat) return;
 
     if (btn.dataset.act === 'rename') {
-      const next = prompt('Rename category', cat.name);
-      if (next === null) return;
-      const name = next.trim();
-      if (!name) return;
-      await put('categories', { ...cat, name });
+      const next = await inputSheet({
+        title: 'Rename category',
+        label: 'Category name',
+        value: cat.name,
+        confirmText: 'Rename',
+        validate: (text) => (state.categories.some((c) => c.id !== cat.id && c.name.toLowerCase() === text.toLowerCase())
+          ? 'That category already exists' : null),
+      });
+      if (next === null || next === cat.name) return;
+      await put('categories', { ...cat, name: next });
       emitChanged();
       toast('Category renamed');
     }

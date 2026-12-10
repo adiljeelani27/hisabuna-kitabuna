@@ -1,7 +1,6 @@
 // Balance math. Balances are never stored: every number is derived from the
 // transactions list, so edits and deletes can never leave a stale total.
 
-export const ACCOUNTS = ['Cash', 'Bank', 'Easypaisa', 'JazzCash'];
 export const PERIODS = ['all', 'day', 'week', 'month', 'year'];
 
 function parseDay(dateStr) {
@@ -71,13 +70,15 @@ export function summarize(txs) {
   return { in: income, out, net, balance: net, spentPct, leftPct };
 }
 
-// All-time balance for each of the four fixed accounts.
-export function byAccount(txs) {
+// All-time balance per account. The user's accounts come first (even at zero);
+// any other name still used by old transactions is kept instead of hidden.
+export function byAccount(txs, accounts = []) {
   const result = {};
-  for (const account of ACCOUNTS) result[account] = 0;
+  for (const account of accounts) result[account] = 0;
   for (const t of txs) {
-    if (!(t.account in result)) continue;
-    result[t.account] += t.type === 'income' ? t.amount : -t.amount;
+    const name = t.account || 'Cash';
+    if (!(name in result)) result[name] = 0;
+    result[name] += t.type === 'income' ? t.amount : -t.amount;
   }
   return result;
 }

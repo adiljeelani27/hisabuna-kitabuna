@@ -4,7 +4,7 @@ import { loadScript, toast } from '../ui.js';
 import { reportRows, exportFileName } from './data.js';
 import { saveFile } from './save.js';
 import { periodLabel } from '../format.js';
-import { filterPeriod } from '../calc.js';
+import { filterPeriod, byAccount } from '../calc.js';
 
 const CREAM = 'FFFAEED8';
 const LIME = 'FFE5F489';
@@ -25,7 +25,7 @@ export async function exportExcel(state) {
   const rows = reportRows(filterPeriod(state.transactions, state.period), state.categories);
 
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Cashbook';
+  wb.creator = state.appName || 'Cashbook';
   wb.created = new Date();
 
   // ---------- Transactions sheet ----------
@@ -110,8 +110,8 @@ export async function exportExcel(state) {
     cell.fill = fill(DARK);
   });
 
-  const ACCOUNTS = ['Cash', 'Bank', 'Easypaisa', 'JazzCash'];
-  ACCOUNTS.forEach((name, i) => {
+  const accountNames = Object.keys(byAccount(state.transactions, state.accounts || []));
+  accountNames.forEach((name, i) => {
     const row = acc.getRow(4 + i);
     row.getCell(1).value = name;
     row.getCell(2).value = { formula: `SUMIF(Transactions!D:D,A${4 + i},Transactions!F:F)` };

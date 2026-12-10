@@ -4,6 +4,7 @@ import { esc, toast, confirmSheet } from '../ui.js';
 import { getThemeChoice, setThemeChoice } from '../theme.js';
 import { hasPin, setPin, verifyPin, removePin, promptPin } from '../pin.js';
 import { exportBackup, restoreBackupFile, pickFile } from '../backup.js';
+import { openAccountsSheet } from './accounts.js';
 
 export async function renderSettings(root, state) {
   const pinOn = await hasPin();
@@ -18,6 +19,17 @@ export async function renderSettings(root, state) {
       ${['system', 'light', 'dark'].map((t) =>
         `<button class="chip ${theme === t ? 'active' : ''}" data-theme="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}
     </div>
+
+    <div class="caps-sm" style="margin:26px 0 8px">Money</div>
+    <ul class="list">
+      <li class="list-row">
+        <div class="grow">
+          <div class="list-title">Accounts</div>
+          <div class="list-sub">Cash is the default · add your own bank or wallet names</div>
+        </div>
+        <button class="btn btn-ghost" style="height:40px;padding:0 16px" id="accounts-manage">Manage</button>
+      </li>
+    </ul>
 
     <div class="caps-sm" style="margin:26px 0 8px">Security</div>
     <ul class="list">
@@ -53,7 +65,7 @@ export async function renderSettings(root, state) {
     <ul class="list">
       <li class="list-row">
         <div class="grow">
-          <div class="list-title">Cashbook 1.0</div>
+          <div class="list-title">${esc(state.appName)} 1.0</div>
           <div class="list-sub">Fully offline · PKR · ${esc(state.transactions.length)} transactions stored on this device</div>
         </div>
       </li>
@@ -65,6 +77,10 @@ export async function renderSettings(root, state) {
     if (!chip) return;
     setThemeChoice(chip.dataset.theme);
     for (const c of root.querySelectorAll('#theme-chips .chip')) c.classList.toggle('active', c === chip);
+  });
+
+  root.querySelector('#accounts-manage').addEventListener('click', () => {
+    openAccountsSheet(state.transactions, state.accounts);
   });
 
   const askNewPin = async () => {

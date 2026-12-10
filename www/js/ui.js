@@ -93,3 +93,49 @@ export function confirmSheet({ title, message, confirmText = 'Delete', danger = 
     openSheet(node);
   });
 }
+
+// Asks for one line of text in a sheet. Resolves to the trimmed text, or null
+// when cancelled. `validate` returns an error message (or null).
+export function inputSheet({ title, label = 'Name', value = '', placeholder = '', confirmText = 'Save', maxlength = 40, validate = null }) {
+  return new Promise((resolve) => {
+    const node = el(`
+      <form>
+        <div class="sheet-handle"></div>
+        <h2 class="sheet-title">${esc(title)}</h2>
+        <div class="field">
+          <label class="field-label caps-sm" for="input-sheet-value">${esc(label)}</label>
+          <input id="input-sheet-value" type="text" maxlength="${maxlength}" placeholder="${esc(placeholder)}" value="${esc(value)}" autocomplete="off">
+        </div>
+        <div class="sheet-actions">
+          <button type="button" class="btn btn-ghost btn-block" data-act="cancel">Cancel</button>
+          <button type="submit" class="btn btn-income btn-block">${esc(confirmText)}</button>
+        </div>
+      </form>
+    `);
+    const finish = (result) => {
+      closeSheet();
+      resolve(result);
+    };
+    node.addEventListener('click', (e) => {
+      if (e.target.closest('[data-act="cancel"]')) finish(null);
+    });
+    node.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = node.querySelector('#input-sheet-value').value.trim();
+      if (!text) {
+        toast('Enter a name');
+        return;
+      }
+      const error = validate ? validate(text) : null;
+      if (error) {
+        toast(error);
+        return;
+      }
+      finish(text);
+    });
+    openSheet(node);
+    const input = node.querySelector('#input-sheet-value');
+    input.focus({ preventScroll: true });
+    input.select();
+  });
+}

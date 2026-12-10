@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   summarize, byAccount, inPeriod, filterPeriod,
-  monthlyComparison, sortNewestFirst, resolveCategoryName, barWidths, ACCOUNTS,
+  monthlyComparison, sortNewestFirst, resolveCategoryName, barWidths,
 } from '../www/js/calc.js';
 
 const tx = (type, amount, extra = {}) => ({
@@ -70,12 +70,17 @@ test('account balances are all-time and per account', () => {
     tx('expense', 300, { account: 'Cash' }),
     tx('income', 500, { account: 'Bank' }),
   ];
-  const b = byAccount(txs);
+  const b = byAccount(txs, ['Cash', 'Bank', 'Easypaisa']);
   assert.equal(b.Cash, 700);
   assert.equal(b.Bank, 500);
   assert.equal(b.Easypaisa, 0);
-  assert.equal(b.JazzCash, 0);
-  assert.equal(Object.keys(b).length, ACCOUNTS.length);
+  assert.equal(Object.keys(b).length, 3);
+});
+
+test('an account only used by older transactions is still listed', () => {
+  const b = byAccount([tx('income', 500, { account: 'HBL' })], ['Cash']);
+  assert.deepEqual(Object.keys(b), ['Cash', 'HBL']);
+  assert.equal(b.HBL, 500);
 });
 
 test('period filter: day, week, month, year, all', () => {

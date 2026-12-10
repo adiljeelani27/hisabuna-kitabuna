@@ -1,26 +1,137 @@
-// Account breakdown sheet: all-time balance per account (independent of the
-// selected period, as decided in the project brief).
+// Accounts sheet: all-time balance per account, plus managing the account
+// names. Cash is the default and always first; every other name is the user's.
 
 import { byAccount } from '../calc.js';
 import { formatRs } from '../format.js';
-import { esc, el, openSheet } from '../ui.js';
+import { esc, el, openSheet, toast, confirmSheet, inputSheet } from '../ui.js';
+import { listAccounts, withUsed, saveAccounts, renameAccount, removeAccount } from '../accounts.js';
 
-export function openAccountsSheet(transactions) {
-  const balances = byAccount(transactions);
-  const total = Object.values(balances).reduce((a, b) => a + b, 0);
+const PENCIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>';
+const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+
+function emitChanged() {
+  document.dispatchEvent(new Event('cashbook:data-changed'));
+}
+
+export function openAccountsSheet(transactions, accounts) {
+  let txs = transactions;
+  let configured = accounts.slice();
+
   const node = el(`
     <div>
       <div class="sheet-handle"></div>
       <h2 class="sheet-title">Accounts</h2>
-      <p class="muted" style="margin-top:-10px">All-time balance · ${esc(formatRs(total))}</p>
-      <ul class="list">
-        ${Object.entries(balances).map(([name, value]) => `
-          <li class="list-row">
-            <span class="grow list-title">${esc(name)}</span>
-            <span class="list-amount">${esc(formatRs(value))}</span>
-          </li>`).join('')}
-      </ul>
+      <p class="muted" style="margin-top:-10px" id="acc-total"></p>
+      <ul class="list" id="acc-list"></ul>
+      <div class="field" style="margin-top:18px">
+        <label class="field-label caps-sm" for="acc-name">Add account</label>
+        <div class="inline-row">
+          <input type="text" id="acc-name" maxlength="24" placeholder="e.g. HBL, Meezan, Wallet" autocomplete="off">
+          <button type="button" class="btn btn-income" id="acc-add">Add</button>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:10px">Cash is the default account. Renaming or deleting an account also updates its transactions.</p>
     </div>
   `);
+
+  const draw = () => {
+    const names = withUsed(configured, txs);
+    const balances = byAccount(txs, names);
+    const total = Object.values(balances).reduce((a, b) => a + b, 0);
+    node.querySelector('#acc-total').textContent = `All-time balance · ${formatRs(total)}`;
+    node.querySelector('#acc-list').innerHTML = names.map((name) => `
+      <li class="list-row" data-name="${esc(name)}">
+        <div class="grow">
+          <div class="list-title">${esc(name)}${name === 'Cash' ? '<span class="tag">Default</span>' : ''}</div>
+        </div>
+        <span class="list-amount">${esc(formatRs(balances[name] || 0))}</span>
+        ${name === 'Cash' ? '' : `
+          <button class="icon-btn" data-act="rename" aria-label="Rename account">${PENCIL}</button>
+          <button class="icon-btn" data-act="delete" aria-label="Delete account">${TRASH}</button>`}
+      </li>`).join('');
+  };
+
+  const reopen = async () => {
+    configured = await listAccounts();
+    openAccountsSheet(txs, configured);
+  };
+
+  node.querySelector('#acc-add').addEventListener('click', async () => {
+    const input = node.querySelector('#acc-name');
+    const name = input.value.trim();
+    if (!name) {
+      toast('Enter an account name');
+      return;
+    }
+    if (withUsed(configured, txs).some((n) => n.toLowerCase() === name.toLowerCase())) {
+      toast('That account already exists');
+      return;
+    }
+    configured = await saveAccounts([...configured, name]);
+    input.value = '';
+    draw();
+    emitChanged();
+    toast('Account added');
+  });
+
+  node.querySelector('#acc-name').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      node.querySelector('#acc-add').click();
+    }
+  });
+
+  node.querySelector('#acc-list').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-act]');
+    const row = e.target.closest('.list-row');
+    if (!btn || !row) return;
+    const name = row.dataset.name;
+
+    if (btn.dataset.act === 'rename') {
+      const next = await inputSheet({
+        title: 'Rename account',
+        label: 'Account name',
+        value: name,
+        confirmText: 'Rename',
+        maxlength: 24,
+        validate: (text) => (withUsed(configured, txs).some((n) => n !== name && n.toLowerCase() === text.toLowerCase())
+          ? 'That account already exists' : null),
+      });
+      if (next === null) {
+        reopen();
+        return;
+      }
+      if (next === name) {
+        reopen();
+        return;
+      }
+      configured = await renameAccount(name, next, txs);
+      emitChanged();
+      await reopen();
+      toast('Account renamed');
+      return;
+    }
+
+    if (btn.dataset.act === 'delete') {
+      const used = txs.filter((t) => t.account === name).length;
+      const ok = await confirmSheet({
+        title: `Delete "${name}"?`,
+        message: used > 0
+          ? `${used} transaction${used === 1 ? '' : 's'} will move to Cash.`
+          : 'This account is not used yet.',
+        confirmText: 'Delete',
+      });
+      if (!ok) {
+        reopen();
+        return;
+      }
+      configured = await removeAccount(name, txs);
+      emitChanged();
+      await reopen();
+      toast('Account deleted');
+    }
+  });
+
   openSheet(node);
+  draw();
 }

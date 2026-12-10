@@ -1,11 +1,16 @@
 // Add / Edit / Delete transaction sheet, with all validation.
+// The type is chosen on the dashboard (Income / Expense button), so the sheet
+// opens straight in that type and shows it as a big colour bar on top.
 
-import { add, put, del, listCategories } from '../db.js';
+import { add, put, del, listCategories, getAll } from '../db.js';
 import { esc, el, openSheet, closeSheet, toast, confirmSheet, todayStr } from '../ui.js';
-import { ACCOUNTS, resolveCategoryName } from '../calc.js';
+import { resolveCategoryName } from '../calc.js';
+import { listAccounts, withUsed } from '../accounts.js';
 import { formatNumber } from '../format.js';
 
 let editing = null;
+
+const PENCIL = '<svg class="chip-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>';
 
 function emitChanged() {
   document.dispatchEvent(new Event('cashbook:data-changed'));
@@ -13,26 +18,27 @@ function emitChanged() {
 
 export async function openTransactionSheet({ type = 'expense', tx = null } = {}) {
   editing = tx;
-  const categories = await listCategories();
+  let categories = await listCategories();
+  // keep every account that was ever used selectable (older data used the
+  // four fixed names) plus the user's own list; Cash stays the default
+  const accounts = withUsed(await listAccounts(), await getAll('transactions'));
   const isEdit = Boolean(tx);
   const state = {
     type: tx ? tx.type : type,
     categoryId: tx ? tx.categoryId : (categories[0]?.id ?? ''),
-    account: tx ? tx.account : ACCOUNTS[0],
+    account: tx ? tx.account : accounts[0],
     date: tx ? tx.date : todayStr(),
   };
+  let renaming = null; // category being renamed, null = adding a new one
 
   const node = el(`
-    <form class="tx-form" novalidate>
+    <form class="tx-form" novalidate aria-label="${isEdit ? 'Edit' : 'New'} ${state.type}">
       <div class="sheet-handle"></div>
-      <h2 class="sheet-title">${isEdit ? 'Edit transaction' : 'New transaction'}</h2>
 
-      <div class="field">
-        <span class="field-label caps-sm">Type</span>
-        <div class="segmented" id="type-seg">
-          <button type="button" class="seg income ${state.type === 'income' ? 'active' : ''}" data-type="income" ${isEdit ? 'disabled' : ''}>Income</button>
-          <button type="button" class="seg expense ${state.type === 'expense' ? 'active' : ''}" data-type="expense" ${isEdit ? 'disabled' : ''}>Expense</button>
-        </div>
+      <div class="type-banner ${state.type}">
+        <span class="type-sign">${state.type === 'income' ? '+' : '−'}</span>
+        <span class="type-word">${state.type === 'income' ? 'Income' : 'Expense'}</span>
+        ${isEdit ? '<span class="type-note">Editing</span>' : ''}
       </div>
 
       <div class="field">
@@ -42,15 +48,20 @@ export async function openTransactionSheet({ type = 'expense', tx = null } = {})
 
       <div class="field">
         <span class="field-label caps-sm">Category</span>
-        <div class="chips" id="cat-chips">
-          ${categories.map((c) => `<button type="button" class="chip ${c.id === state.categoryId ? 'active' : ''}" data-id="${esc(c.id)}">${esc(c.name)}</button>`).join('')}
+        <div class="chips" id="cat-chips"></div>
+        <div class="inline-editor" id="cat-editor" hidden>
+          <input type="text" id="cat-name" maxlength="40" placeholder="Category name" autocomplete="off">
+          <div class="inline-actions">
+            <button type="button" class="btn btn-ghost btn-block" id="cat-cancel">Cancel</button>
+            <button type="button" class="btn btn-income btn-block" id="cat-save">Add</button>
+          </div>
         </div>
       </div>
 
       <div class="field">
         <span class="field-label caps-sm">Account</span>
         <div class="chips" id="acc-chips">
-          ${ACCOUNTS.map((a) => `<button type="button" class="chip ${a === state.account ? 'active' : ''}" data-account="${esc(a)}">${esc(a)}</button>`).join('')}
+          ${accounts.map((a) => `<button type="button" class="chip ${a === state.account ? 'active' : ''}" data-account="${esc(a)}">${esc(a)}</button>`).join('')}
         </div>
       </div>
 
@@ -72,28 +83,87 @@ export async function openTransactionSheet({ type = 'expense', tx = null } = {})
     </form>
   `);
 
-  openSheet(node);
-  node.querySelector('#tx-amount').focus({ preventScroll: true });
-
-  const setType = (next) => {
-    if (isEdit) return;
-    state.type = next;
-    for (const seg of node.querySelectorAll('#type-seg .seg')) {
-      seg.classList.toggle('active', seg.dataset.type === next);
-    }
-    node.querySelector('#tx-save').className = `btn ${next === 'income' ? 'btn-income' : 'btn-expense'} btn-block`;
+  const drawCats = () => {
+    node.querySelector('#cat-chips').innerHTML = categories.map((c) => `
+      <button type="button" class="chip ${c.id === state.categoryId ? 'active' : ''}" data-id="${esc(c.id)}">${esc(c.name)}${c.id === state.categoryId ? PENCIL : ''}</button>`).join('')
+      + '<button type="button" class="chip add" data-new="1">+ New</button>';
   };
 
-  node.querySelector('#type-seg').addEventListener('click', (e) => {
-    const seg = e.target.closest('.seg');
-    if (seg && !seg.disabled) setType(seg.dataset.type);
-  });
+  const closeCatEditor = () => {
+    renaming = null;
+    node.querySelector('#cat-editor').hidden = true;
+  };
+
+  const openCatEditor = (category) => {
+    renaming = category;
+    const box = node.querySelector('#cat-editor');
+    const input = node.querySelector('#cat-name');
+    box.hidden = false;
+    input.value = category ? category.name : '';
+    node.querySelector('#cat-save').textContent = category ? 'Rename' : 'Add';
+    input.focus({ preventScroll: true });
+    input.select();
+  };
+
+  const saveCat = async () => {
+    const input = node.querySelector('#cat-name');
+    const name = input.value.trim();
+    if (!name) {
+      toast('Enter a category name');
+      return;
+    }
+    if (categories.some((c) => c.id !== renaming?.id && c.name.toLowerCase() === name.toLowerCase())) {
+      toast('That category already exists');
+      return;
+    }
+    const wasRename = Boolean(renaming);
+    if (renaming) {
+      const updated = { ...renaming, name };
+      await put('categories', updated);
+      categories = categories.map((c) => (c.id === updated.id ? updated : c));
+      state.categoryId = updated.id;
+    } else {
+      const created = { id: crypto.randomUUID(), name };
+      await add('categories', created);
+      categories = [...categories, created].sort((a, b) => a.name.localeCompare(b.name));
+      state.categoryId = created.id;
+    }
+    closeCatEditor();
+    drawCats();
+    emitChanged();
+    toast(wasRename ? 'Category renamed' : 'Category added');
+  };
+
+  openSheet(node);
+  drawCats();
+  node.querySelector('#tx-amount').focus({ preventScroll: true });
 
   node.querySelector('#cat-chips').addEventListener('click', (e) => {
     const chip = e.target.closest('.chip');
     if (!chip) return;
+    if (chip.dataset.new) {
+      openCatEditor(null);
+      return;
+    }
+    if (chip.dataset.id === state.categoryId) {
+      // tapping the selected chip again renames it (handy for "Other")
+      openCatEditor(categories.find((c) => c.id === state.categoryId) || null);
+      return;
+    }
     state.categoryId = chip.dataset.id;
-    for (const c of node.querySelectorAll('#cat-chips .chip')) c.classList.toggle('active', c === chip);
+    closeCatEditor();
+    drawCats();
+  });
+
+  node.querySelector('#cat-save').addEventListener('click', saveCat);
+  node.querySelector('#cat-cancel').addEventListener('click', closeCatEditor);
+  node.querySelector('#cat-name').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      saveCat();
+    } else if (e.key === 'Escape') {
+      closeCatEditor();
+    }
   });
 
   node.querySelector('#acc-chips').addEventListener('click', (e) => {
@@ -114,7 +184,10 @@ export async function openTransactionSheet({ type = 'expense', tx = null } = {})
         message: 'This cannot be undone.',
         confirmText: 'Delete',
       });
-      if (!ok) return;
+      if (!ok) {
+        openTransactionSheet({ tx });
+        return;
+      }
       await del('transactions', editing.id);
       closeSheet();
       emitChanged();

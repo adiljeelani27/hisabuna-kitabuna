@@ -86,7 +86,7 @@ export function renderDashboard(root, state) {
       return;
     }
     if (e.target.closest('.balance-hit')) {
-      openAccountsSheet(state.transactions);
+      openAccountsSheet(state.transactions, state.accounts);
       return;
     }
     const assign = e.target.closest('[data-assign]');

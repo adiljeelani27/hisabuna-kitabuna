@@ -23,7 +23,9 @@ master prompt and the dashboard screenshot. Each line says what I chose.
 7. **Negative balance** (expenses above income): the number shows a minus sign in
    front of the dark-panel part.
 8. **Categories** are simple names, seeded with Salary, Groceries, Food & Dining,
-   Utilities, Transport, Shopping, Health, Rent, Other and sorted by name.
+   Utilities, Transport, Shopping, Health, Rent, Other and sorted by name. Users can
+   add their own from the transaction sheet ("+ New") or the Categories screen, and
+   rename any of them (including Other) by tapping the selected chip again.
    Deleting one never deletes transactions - they show as Uncategorized.
 9. **PIN**: 4 digits, optional, stored only as a salted PBKDF2-SHA256 hash.
    When set, it is asked at start and again when the app comes back from the
@@ -35,7 +37,9 @@ master prompt and the dashboard screenshot. Each line says what I chose.
 12. **Backup/restore** uses the native file share on Android (Filesystem + Share)
     and a normal file download/picker in a browser.
 13. **Bottom action buttons**: INCOME opens the form in income mode, EXPENSE in
-    expense mode; the type cannot be changed when editing an existing entry.
+    expense mode; there is no second type switch inside the form - a big bar in the
+    dashboard's green/red shows the type instead. The type cannot be changed when
+    editing an existing entry.
 14. **Build environment**: this PC had no toolchain at all. I installed Node.js LTS,
     Git, JDK 17 and Android SDK (platforms 37.0 + 34, build-tools 34.0.0). Capacitor 9's
     plugins need **JDK 21** for Gradle, so JDK 21 is installed too and the build uses it
@@ -47,3 +51,7 @@ master prompt and the dashboard screenshot. Each line says what I chose.
 16. **Balance block**: dark segment = spent share, lime segment = left share, digits
     recolour at the boundary, SPENT %/LEFT % sit in the top corners, OUT/IN + amounts
     at the bottom (per the later layout requests).
+17. **Accounts**: Cash is the default account and always exists. Every other name is
+    the user's own - add, rename or delete it from the Accounts sheet (tap the balance
+    digits or Settings > Money > Accounts). Renaming updates that account's
+    transactions; deleting moves them to Cash. Names used by older data are kept.

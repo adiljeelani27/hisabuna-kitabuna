@@ -1,6 +1,7 @@
 // App shell: data loading, screen router, drawer, sheets, PIN lock, back button.
 
 import { init, getAll, listCategories, getSetting, setSetting } from './db.js';
+import { listAccounts } from './accounts.js';
 import { $, closeSheet, el, openSheet, toast } from './ui.js';
 import { applyTheme } from './theme.js';
 import { renderDashboard } from './screens/dashboard.js';
@@ -16,6 +17,7 @@ const DEFAULT_APP_NAME = 'Hisabuna Kitabuna';
 const state = {
   transactions: [],
   categories: [],
+  accounts: ['Cash'],
   appName: DEFAULT_APP_NAME,
   period: 'all',
   screen: 'dashboard',
@@ -31,6 +33,7 @@ const screens = {
 async function loadData() {
   state.transactions = await getAll('transactions');
   state.categories = await listCategories();
+  state.accounts = await listAccounts();
   state.appName = await getSetting('appName', DEFAULT_APP_NAME);
 }
 

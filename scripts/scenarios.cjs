@@ -42,12 +42,12 @@ const scenarios = {
         barSpent: document.querySelector('.balance-block').style.getPropertyValue('--spent'),
       }))()`);
 
-      // tapping the big balance digits opens the accounts breakdown
+      // tapping the big balance digits opens the accounts sheet (Cash by default)
       results.accountsTap = await evaluate(`(async () => {
         document.querySelector('.balance-hit').click();
         await new Promise(r => setTimeout(r, 300));
         const title = document.querySelector('#sheet .sheet-title')?.innerText;
-        const rows = document.querySelectorAll('#sheet .list-row').length;
+        const rows = [...document.querySelectorAll('#sheet #acc-list .list-row')].map((r) => r.dataset.name);
         const fabGone = !document.querySelector('.fab');
         const ui = await import('./js/ui.js');
         ui.closeSheet();
@@ -125,6 +125,95 @@ const scenarios = {
       }))()`);
 
       return results;
+    },
+  },
+
+  // The sheet opens straight in the type chosen on the dashboard, and
+  // categories can be added or renamed (Other) right inside the sheet.
+  categories: {
+    colorScheme: 'light',
+    async run({ evaluate }) {
+      return await evaluate(`(async () => {
+        const out = {};
+        document.querySelector('#btn-expense').click();
+        await new Promise(r => setTimeout(r, 300));
+        const banner = document.querySelector('.type-banner');
+        out.banner = banner.innerText.trim().replace(/\\s+/g, ' ');
+        out.bannerExpense = banner.classList.contains('expense');
+        out.hasTypeSeg = Boolean(document.querySelector('#type-seg'));
+
+        document.querySelector('#cat-chips .chip.add').click();
+        document.querySelector('#cat-name').value = 'Pocket Money';
+        document.querySelector('#cat-save').click();
+        await new Promise(r => setTimeout(r, 400));
+        out.added = document.querySelector('#cat-chips .chip.active').innerText.trim();
+
+        document.querySelector('#cat-chips .chip.active').click();
+        document.querySelector('#cat-name').value = 'Snacks';
+        document.querySelector('#cat-save').click();
+        await new Promise(r => setTimeout(r, 400));
+        out.renamed = document.querySelector('#cat-chips .chip.active').innerText.trim();
+
+        const db = await import('./js/db.js');
+        out.saved = (await db.listCategories()).map(c => c.name).includes('Snacks');
+
+        document.querySelector('#tx-amount').value = '300';
+        document.querySelector('#sheet form').requestSubmit();
+        await new Promise(r => setTimeout(r, 450));
+        out.rowName = document.querySelector('.tx-row .tx-name').innerText.trim();
+        out.rows = document.querySelectorAll('.tx-row').length;
+        return out;
+      })()`);
+    },
+  },
+
+  // Cash is the default account; the user adds, selects, renames and removes
+  // the rest, and transactions follow a rename.
+  accounts: {
+    colorScheme: 'light',
+    async run({ evaluate }) {
+      return await evaluate(`(async () => {
+        const out = {};
+        document.querySelector('#btn-expense').click();
+        await new Promise(r => setTimeout(r, 300));
+        out.defaultAccount = document.querySelector('#acc-chips .chip.active').innerText.trim();
+        document.querySelector('#tx-amount').value = '700';
+        document.querySelector('#sheet form').requestSubmit();
+        await new Promise(r => setTimeout(r, 450));
+
+        document.querySelector('.balance-hit').click();
+        await new Promise(r => setTimeout(r, 300));
+        out.initialRows = [...document.querySelectorAll('#acc-list .list-row')].map(r => r.dataset.name);
+        out.cashTag = document.querySelector('#acc-list .tag')?.innerText.trim();
+
+        document.querySelector('#acc-name').value = 'HBL';
+        document.querySelector('#acc-add').click();
+        await new Promise(r => setTimeout(r, 350));
+        out.afterAdd = [...document.querySelectorAll('#acc-list .list-row')].map(r => r.dataset.name);
+
+        const ui = await import('./js/ui.js');
+        ui.closeSheet();
+        document.querySelector('#btn-income').click();
+        await new Promise(r => setTimeout(r, 300));
+        out.formAccounts = [...document.querySelectorAll('#acc-chips .chip')].map(c => c.innerText.trim());
+        [...document.querySelectorAll('#acc-chips .chip')].find(c => c.innerText.trim() === 'HBL').click();
+        document.querySelector('#tx-amount').value = '2000';
+        document.querySelector('#sheet form').requestSubmit();
+        await new Promise(r => setTimeout(r, 450));
+
+        document.querySelector('.balance-hit').click();
+        await new Promise(r => setTimeout(r, 300));
+        document.querySelector('#acc-list .list-row[data-name="HBL"] [data-act="rename"]').click();
+        await new Promise(r => setTimeout(r, 300));
+        document.querySelector('#input-sheet-value').value = 'Meezan';
+        document.querySelector('#sheet form').requestSubmit();
+        await new Promise(r => setTimeout(r, 700));
+        out.afterRename = [...document.querySelectorAll('#acc-list .list-row')].map(r => r.dataset.name);
+        out.meezanBalance = document.querySelector('#acc-list .list-row[data-name="Meezan"] .list-amount')?.innerText.trim();
+        out.oldNameLeft = [...document.querySelectorAll('.tx-sub')].some(n => n.innerText.includes('HBL'));
+        ui.closeSheet();
+        return out;
+      })()`);
     },
   },
 
@@ -214,7 +303,7 @@ const scenarios = {
       await pause(250);
       await shoot('sheet-search');
 
-      await evaluate("document.querySelector('#fab-accounts').click()");
+      await evaluate("document.querySelector('.balance-hit').click()");
       await pause(250);
       await shoot('sheet-accounts');
       await evaluate("(async () => { const ui = await import('./js/ui.js'); ui.closeSheet(); })()");

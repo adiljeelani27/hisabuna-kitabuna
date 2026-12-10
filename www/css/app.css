@@ -265,6 +265,37 @@ a { color: inherit; }
 .sheet-title { font-size: 24px; font-weight: 700; margin: 0 0 16px; }
 .sheet-actions { display: flex; gap: 12px; margin-top: 20px; }
 
+/* ---------- transaction type banner (same colours as the dashboard buttons) ---------- */
+
+.type-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 82px;
+  border-radius: 4px;
+  margin: 0 0 20px;
+  color: var(--on-btn);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1;
+}
+.type-banner.income { background: var(--green-btn); }
+.type-banner.expense { background: var(--red-btn); }
+.type-banner .type-sign { font-size: 32px; font-weight: 500; opacity: 0.85; }
+.type-banner .type-note {
+  position: absolute;
+  top: 9px;
+  right: 12px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  opacity: 0.75;
+}
+
 /* ---------- forms ---------- */
 
 .field { margin-bottom: 16px; }
@@ -304,6 +335,8 @@ a { color: inherit; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {
+  display: inline-flex;
+  align-items: center;
   padding: 8px 14px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -313,6 +346,17 @@ a { color: inherit; }
   background: transparent;
 }
 .chip.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.chip.add { border-style: dashed; color: var(--ink-soft); }
+.chip .chip-pen { width: 13px; height: 13px; margin-left: 5px; opacity: 0.65; }
+
+/* inline add / rename rows used inside sheets */
+.inline-editor { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.inline-editor[hidden] { display: none; }
+.inline-actions { display: flex; gap: 8px; }
+.inline-actions .btn { height: 46px; }
+.inline-row { display: flex; align-items: center; gap: 8px; }
+.inline-row input[type="text"] { flex: 1; min-width: 0; width: auto; }
+.inline-row .btn { height: 50px; padding: 0 16px; flex: none; }
 
 /* ---------- lists (categories, accounts, settings) ---------- */
 
@@ -330,6 +374,19 @@ a { color: inherit; }
 .list-amount { font-size: 18px; font-weight: 600; }
 .list-amount.income { color: var(--green); }
 .list-amount.expense { color: var(--red); }
+.tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  vertical-align: 2px;
+}
 
 .page-title { font-size: 30px; font-weight: 700; margin: 22px 0 4px; }
 .page-sub { color: var(--ink-soft); margin: 0 0 18px; font-size: 15px; }
