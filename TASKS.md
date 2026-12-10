@@ -19,10 +19,10 @@ Build order. Tick an item only after its tests pass and it is committed.
 - [x] 9. Excel export with live formulas
 - [x] 10. Backup and restore
 - [x] 11. PIN lock and Settings (theme switch)
-- [ ] 12. Android shell (Capacitor, back button, relock, icon)
+- [x] 12. Android shell (Capacitor, back button, relock, icon)
 
 ## Release
-- [ ] Debug APK -> release/Cashbook-debug.apk
+- [x] Debug APK -> release/Cashbook-debug.apk
 - [ ] Signed release APK -> release/Cashbook.apk (+ KEYSTORE_INFO.txt)
 - [ ] Verify APK (exists, size, no INTERNET permission)
 - [ ] Final report + QUESTIONS.md
