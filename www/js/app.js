@@ -11,10 +11,12 @@ import { openSearchSheet } from './screens/search.js';
 import { openTransactionSheet } from './screens/transaction.js';
 import { hasPin, promptPin, verifyPin } from './pin.js';
 
+const DEFAULT_APP_NAME = 'Hisabuna Kitabuna';
+
 const state = {
   transactions: [],
   categories: [],
-  appName: 'CASHBOOK',
+  appName: DEFAULT_APP_NAME,
   period: 'all',
   screen: 'dashboard',
 };
@@ -29,19 +31,22 @@ const screens = {
 async function loadData() {
   state.transactions = await getAll('transactions');
   state.categories = await listCategories();
-  state.appName = await getSetting('appName', 'CASHBOOK');
+  state.appName = await getSetting('appName', DEFAULT_APP_NAME);
 }
 
 // The name in the header is a setting; the same name is used everywhere
 // (drawer, lock screen, PDF and Excel header).
 function applyBrand() {
-  $('#header-title').textContent = state.appName;
+  const title = $('#header-title');
+  title.textContent = state.appName;
+  // long names shrink so they never collide with the two header icons
+  title.style.fontSize = state.appName.length > 14 ? '22px' : state.appName.length > 10 ? '26px' : '';
   $('#drawer-brand').textContent = state.appName;
   $('#lock-title').textContent = state.appName;
   document.title = state.appName;
 }
 
-// Clicking the header name opens a small editor. Empty resets to CASHBOOK.
+// Clicking the header name opens a small editor. Empty resets to the default.
 function openNameEditor() {
   const node = el(`
     <form>
@@ -60,11 +65,11 @@ function openNameEditor() {
   openSheet(node);
   node.querySelector('#name-input').focus({ preventScroll: true });
   node.querySelector('#name-reset').addEventListener('click', () => {
-    node.querySelector('#name-input').value = 'CASHBOOK';
+    node.querySelector('#name-input').value = DEFAULT_APP_NAME;
   });
   node.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const value = node.querySelector('#name-input').value.trim() || 'CASHBOOK';
+    const value = node.querySelector('#name-input').value.trim() || DEFAULT_APP_NAME;
     await setSetting('appName', value);
     state.appName = value;
     applyBrand();
@@ -118,6 +123,9 @@ async function lockApp() {
 async function boot() {
   applyTheme();
   await init();
+  // brand before the lock so the PIN screen shows the right name
+  state.appName = await getSetting('appName', DEFAULT_APP_NAME);
+  applyBrand();
   if (await hasPin()) await lockApp();
   await refresh();
 

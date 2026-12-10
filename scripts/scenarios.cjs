@@ -167,7 +167,7 @@ const scenarios = {
         const nameInPdf = pdfText.includes('HISAB TEST');
         // reset the name to the default
         const db = await import('./js/db.js');
-        await db.setSetting('appName', 'CASHBOOK');
+        await db.setSetting('appName', 'Hisabuna Kitabuna');
         const toB64 = (blob) => new Promise((resolve) => {
           const fr = new FileReader();
           fr.onload = () => resolve(String(fr.result).split(',')[1]);
@@ -256,6 +256,24 @@ const scenarios = {
           imgRemote: await attempt(() => new Promise((res, rej) => { const i = new Image(); i.onload = res; i.onerror = rej; i.src = 'https://example.com/x.png'; })),
         };
       })()`);
+    },
+  },
+
+  // Shows the PIN lock screen (screenshot at the end).
+  lock: {
+    colorScheme: 'dark',
+    async run({ evaluate, send, sleep }) {
+      await evaluate(`(async () => { const pin = await import('./js/pin.js'); await pin.setPin('1234'); })()`);
+      await send('Page.reload');
+      await sleep(1500);
+      await evaluate(`document.querySelector('.key[data-key="1"]').click(); document.querySelector('.key[data-key="2"]').click();`);
+      await sleep(200);
+      return {
+        shown: await evaluate("!document.querySelector('#lock').hidden"),
+        title: await evaluate("document.querySelector('#lock-title').innerText"),
+        keySize: await evaluate("(() => { const r = document.querySelector('.key').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()"),
+        keypadBottom: await evaluate("Math.round(window.innerHeight - document.querySelector('.keypad').getBoundingClientRect().bottom)"),
+      };
     },
   },
 
