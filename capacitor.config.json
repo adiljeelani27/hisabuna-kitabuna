@@ -1,0 +1,9 @@
+{
+  "appId": "com.aadi.cashbook",
+  "appName": "Cashbook",
+  "webDir": "www",
+  "backgroundColor": "#FAEED8",
+  "android": {
+    "backgroundColor": "#FAEED8"
+  }
+}
