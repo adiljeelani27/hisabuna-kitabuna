@@ -212,6 +212,13 @@ const scenarios = {
         out.meezanBalance = document.querySelector('#acc-list .list-row[data-name="Meezan"] .list-amount')?.innerText.trim();
         out.oldNameLeft = [...document.querySelectorAll('.tx-sub')].some(n => n.innerText.includes('HBL'));
         ui.closeSheet();
+
+        document.querySelector('#btn-menu').click();
+        await new Promise(r => setTimeout(r, 150));
+        document.querySelector('[data-accounts]').click();
+        await new Promise(r => setTimeout(r, 300));
+        out.drawerOpened = document.querySelector('#sheet .sheet-title')?.innerText;
+        ui.closeSheet();
         return out;
       })()`);
     },

@@ -10,6 +10,7 @@ import { renderReports } from './screens/reports.js';
 import { renderSettings } from './screens/settings.js';
 import { openSearchSheet } from './screens/search.js';
 import { openTransactionSheet } from './screens/transaction.js';
+import { openAccountsSheet } from './screens/accounts.js';
 import { hasPin, promptPin, verifyPin } from './pin.js';
 
 const DEFAULT_APP_NAME = 'Hisabuna Kitabuna';
@@ -149,6 +150,11 @@ async function boot() {
     if (nav) {
       if (nav.dataset.nav === 'search') openSearchSheet(state);
       else showScreen(nav.dataset.nav);
+      showDrawer(false);
+      return;
+    }
+    if (e.target.closest('[data-accounts]')) {
+      openAccountsSheet(state.transactions, state.accounts);
       showDrawer(false);
       return;
     }
