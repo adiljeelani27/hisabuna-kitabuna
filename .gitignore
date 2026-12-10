@@ -3,5 +3,7 @@ android/.gradle/
 android/app/build/
 android/build/
 android/local.properties
+android/keystore.properties
 release/*.keystore
+tests/out/
 *.log

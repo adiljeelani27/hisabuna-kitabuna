@@ -95,6 +95,17 @@ async function main() {
 
     const result = await scenario.run({ evaluate, send, sleep, errors });
 
+    // Optional binary artifacts from the scenario: { __files: [{ name, base64 }], __dir }
+    const files = (result && result.__files) || [];
+    const fileDir = (result && result.__dir) || 'out';
+    for (const f of files) {
+      const outDir = path.join(ROOT, 'tests', fileDir);
+      fs.mkdirSync(outDir, { recursive: true });
+      fs.writeFileSync(path.join(outDir, f.name), Buffer.from(f.base64, 'base64'));
+    }
+    if (result && result.__files) delete result.__files;
+    if (result && result.__dir) delete result.__dir;
+
     const shot = await send('Page.captureScreenshot', { format: 'png' });
     const outDir = path.join(ROOT, 'tests', 'screens');
     fs.mkdirSync(outDir, { recursive: true });

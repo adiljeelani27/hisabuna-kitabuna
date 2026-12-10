@@ -118,6 +118,121 @@ const scenarios = {
     },
   },
 
+  // Generates the real PDF and Excel files and returns them as base64 so the
+  // runner can save them under tests/out/ for inspection.
+  exports: {
+    colorScheme: 'light',
+    async run({ evaluate }) {
+      return await evaluate(`(async () => {
+        for (const [kind, amount, cat] of [['income', 12000, 'Salary'], ['expense', 11500, 'Groceries'], ['expense', 3500, 'Food & Dining']]) {
+          document.querySelector('#btn-' + kind).click();
+          await new Promise(r => setTimeout(r, 300));
+          document.querySelector('#tx-amount').value = String(amount);
+          [...document.querySelectorAll('#cat-chips .chip')].find(c => c.textContent === cat).click();
+          document.querySelector('#sheet form').requestSubmit();
+          await new Promise(r => setTimeout(r, 400));
+        }
+        const saved = [];
+        const orig = URL.createObjectURL;
+        URL.createObjectURL = (blob) => { saved.push(blob); return orig(blob); };
+        document.querySelector('#btn-menu').click();
+        await new Promise(r => setTimeout(r, 100));
+        document.querySelector('[data-nav="reports"]').click();
+        await new Promise(r => setTimeout(r, 300));
+        document.querySelector('#export-pdf').click();
+        for (let i = 0; i < 40 && saved.length < 1; i++) await new Promise(r => setTimeout(r, 100));
+        document.querySelector('#export-xlsx').click();
+        for (let i = 0; i < 60 && saved.length < 2; i++) await new Promise(r => setTimeout(r, 100));
+        URL.createObjectURL = orig;
+        const toB64 = (blob) => new Promise((resolve) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(String(fr.result).split(',')[1]);
+          fr.readAsDataURL(blob);
+        });
+        return {
+          __files: [
+            { name: 'report.pdf', base64: await toB64(saved[0]) },
+            { name: 'report.xlsx', base64: await toB64(saved[1]) },
+          ],
+          sizes: saved.map(b => b.size),
+        };
+      })()`);
+    },
+  },
+
+  // Captures a screenshot of every sheet and screen into tests/screens/.
+  screens: {
+    colorScheme: 'light',
+    async run({ evaluate, send }) {
+      const files = [];
+      const shoot = async (name) => {
+        const shot = await send('Page.captureScreenshot', { format: 'png' });
+        files.push({ name: `${name}.png`, base64: shot.data });
+      };
+      const pause = (ms) => evaluate(`new Promise(r => setTimeout(r, ${ms}))`);
+
+      await evaluate(`(async () => { for (const [kind, amount, cat] of [['income', 12000, 'Salary'], ['expense', 11500, 'Groceries'], ['expense', 2500, 'Food & Dining']]) {
+        document.querySelector('#btn-' + kind).click();
+        await new Promise(r => setTimeout(r, 250));
+        document.querySelector('#tx-amount').value = String(amount);
+        [...document.querySelectorAll('#cat-chips .chip')].find(c => c.textContent === cat).click();
+        document.querySelector('#sheet form').requestSubmit();
+        await new Promise(r => setTimeout(r, 350));
+      } })()`);
+
+      await evaluate("document.querySelector('#btn-expense').click()");
+      await pause(300);
+      await shoot('sheet-transaction');
+
+      await evaluate("document.querySelector('#btn-search').click()");
+      await pause(250);
+      await shoot('sheet-search');
+
+      await evaluate("document.querySelector('#fab-accounts').click()");
+      await pause(250);
+      await shoot('sheet-accounts');
+      await evaluate("(async () => { const ui = await import('./js/ui.js'); ui.closeSheet(); })()");
+
+      for (const screen of ['categories', 'reports', 'settings']) {
+        await evaluate(`(async () => {
+          document.querySelector('#btn-menu').click();
+          await new Promise(r => setTimeout(r, 80));
+          document.querySelector('[data-nav="${screen}"]').click();
+          await new Promise(r => setTimeout(r, 300));
+        })()`);
+        await shoot(`screen-${screen}`);
+      }
+
+      await evaluate(`(async () => {
+        document.querySelector('#btn-menu').click();
+        await new Promise(r => setTimeout(r, 80));
+        document.querySelector('[data-nav="dashboard"]').click();
+        await new Promise(r => setTimeout(r, 200));
+      })()`);
+
+      return { __files: files, __dir: 'screens' };
+    },
+  },
+
+  // The Content-Security-Policy must block every remote origin.
+  offline: {
+    colorScheme: 'light',
+    async run({ evaluate }) {
+      await new Promise((r) => setTimeout(r, 400));
+      return await evaluate(`(async () => {
+        const attempt = async (fn) => { try { await fn(); return 'ALLOWED'; } catch (e) { return 'BLOCKED'; } };
+        return {
+          fetchRemote: await attempt(() => fetch('https://example.com/x')),
+          xhrRemote: await attempt(() => new Promise((res, rej) => {
+            const x = new XMLHttpRequest(); x.open('GET', 'https://example.com/x'); x.onload = res; x.onerror = rej; x.send();
+          })),
+          wsRemote: await attempt(() => new Promise((res, rej) => { const w = new WebSocket('wss://example.com/'); w.onopen = res; w.onerror = rej; })),
+          imgRemote: await attempt(() => new Promise((res, rej) => { const i = new Image(); i.onload = res; i.onerror = rej; i.src = 'https://example.com/x.png'; })),
+        };
+      })()`);
+    },
+  },
+
   // Dark theme screenshot with data.
   dark: {
     colorScheme: 'dark',
@@ -136,6 +251,85 @@ const scenarios = {
         return document.documentElement.dataset.theme;
       })()`);
       return { theme: await evaluate('document.documentElement.dataset.theme') };
+    },
+  },
+
+  // Validation, Uncategorized quick-assign, PIN lock and theme switching.
+  edge: {
+    colorScheme: 'light',
+    async run({ evaluate, send, sleep }) {
+      const results = {};
+
+      results.validation = await evaluate(`(async () => {
+        const messages = [];
+        document.querySelector('#btn-expense').click();
+        await new Promise(r => setTimeout(r, 300));
+        for (const value of ['', '0', '10.5', '-3']) {
+          document.querySelector('#tx-amount').value = value;
+          document.querySelector('#sheet form').requestSubmit();
+          await new Promise(r => setTimeout(r, 150));
+          messages.push(document.querySelector('#toast').innerText);
+        }
+        document.querySelector('#tx-amount').value = '250';
+        document.querySelector('#sheet form').requestSubmit();
+        await new Promise(r => setTimeout(r, 400));
+        return { messages, rows: document.querySelectorAll('.tx-row').length };
+      })()`);
+
+      results.uncategorized = await evaluate(`(async () => {
+        const db = await import('./js/db.js');
+        const [tx] = await db.getAll('transactions');
+        await db.del('categories', tx.categoryId);
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await new Promise(r => setTimeout(r, 300));
+        const row = document.querySelector('.tx-row');
+        const before = row.querySelector('.tx-name').innerText;
+        row.querySelector('[data-assign]').click();
+        await new Promise(r => setTimeout(r, 200));
+        document.querySelector('#assign-chips .chip').click();
+        await new Promise(r => setTimeout(r, 300));
+        const after = document.querySelector('.tx-row .tx-name').innerText;
+        return { before, after };
+      })()`);
+
+      results.themeSwitch = await evaluate(`(async () => {
+        document.querySelector('#btn-menu').click();
+        await new Promise(r => setTimeout(r, 100));
+        document.querySelector('[data-nav="settings"]').click();
+        await new Promise(r => setTimeout(r, 300));
+        [...document.querySelectorAll('#theme-chips .chip')].find(c => c.dataset.theme === 'dark').click();
+        const dark = document.documentElement.dataset.theme;
+        [...document.querySelectorAll('#theme-chips .chip')].find(c => c.dataset.theme === 'system').click();
+        const system = document.documentElement.dataset.theme;
+        return { dark, system };
+      })()`);
+
+      // PIN: set it, reload, try a wrong PIN, then the right one.
+      await evaluate(`(async () => {
+        const pin = await import('./js/pin.js');
+        await pin.setPin('1234');
+        return true;
+      })()`);
+      await send('Page.reload');
+      await sleep(1500);
+
+      const press = (digits) => digits.split('').map((d) =>
+        `document.querySelector('.key[data-key="${d}"]').click();`).join('');
+
+      results.lockShown = await evaluate("!document.querySelector('#lock').hidden");
+      await evaluate(press('0000'));
+      await sleep(300);
+      results.wrongPin = await evaluate("document.querySelector('#lock-error').innerText");
+      await evaluate(press('1234'));
+      await sleep(400);
+      results.unlocked = await evaluate("document.querySelector('#lock').hidden");
+
+      await evaluate(`(async () => { const pin = await import('./js/pin.js'); await pin.removePin(); })()`);
+      await send('Page.reload');
+      await sleep(1300);
+      results.lockAfterRemove = await evaluate("!document.querySelector('#lock').hidden");
+
+      return results;
     },
   },
 
