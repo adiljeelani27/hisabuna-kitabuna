@@ -32,19 +32,19 @@ const scenarios = {
       results.rowsAfterExpense = await addTx('expense', 11500, 'Groceries');
 
       results.summary = await evaluate(`(() => ({
-        head: document.querySelector('.balance-num.head').innerText.trim(),
-        tail: document.querySelector('.balance-num.tail').innerText.trim(),
-        spent: document.querySelector('.balance-half.dark .pct').innerText.trim(),
-        left: document.querySelector('.balance-half.lime .pct').innerText.trim(),
-        out: document.querySelector('.balance-half.dark .amount').innerText.trim(),
-        in: document.querySelector('.balance-half.lime .amount').innerText.trim(),
+        number: document.querySelector('.balance-layer.cream .balance-number').innerText.trim(),
+        spent: document.querySelector('.balance-layer.cream .balance-top .pct:first-child').innerText.trim(),
+        left: document.querySelector('.balance-layer.cream .balance-top .pct:last-child').innerText.trim(),
+        out: document.querySelector('.balance-layer.cream .bl-left .amount').innerText.trim(),
+        in: document.querySelector('.balance-layer.cream .bl-right .amount').innerText.trim(),
         net: document.querySelector('.history-head .caps:last-child').innerText.trim(),
         firstRow: document.querySelector('.tx-row .tx-name').innerText.trim(),
+        barSpent: document.querySelector('.balance-block').style.getPropertyValue('--spent'),
       }))()`);
 
       // tapping the big balance digits opens the accounts breakdown
       results.accountsTap = await evaluate(`(async () => {
-        document.querySelector('.balance-num-row').click();
+        document.querySelector('.balance-hit').click();
         await new Promise(r => setTimeout(r, 300));
         const title = document.querySelector('#sheet .sheet-title')?.innerText;
         const rows = document.querySelectorAll('#sheet .list-row').length;
@@ -62,10 +62,9 @@ const scenarios = {
         document.querySelector('#sheet form').requestSubmit();
         await new Promise(r => setTimeout(r, 400));
         return {
-          head: document.querySelector('.balance-num.head').innerText.trim(),
-          tail: document.querySelector('.balance-num.tail').innerText.trim(),
-          spent: document.querySelector('.balance-half.dark .pct').innerText.trim(),
-          left: document.querySelector('.balance-half.lime .pct').innerText.trim(),
+          number: document.querySelector('.balance-layer.cream .balance-number').innerText.trim(),
+          spent: document.querySelector('.balance-layer.cream .balance-top .pct:first-child').innerText.trim(),
+          left: document.querySelector('.balance-layer.cream .balance-top .pct:last-child').innerText.trim(),
         };
       })()`);
 
@@ -121,8 +120,7 @@ const scenarios = {
       await send('Page.reload');
       await sleep(1500);
       results.afterReload = await evaluate(`(() => ({
-        head: document.querySelector('.balance-num.head')?.innerText.trim(),
-        tail: document.querySelector('.balance-num.tail')?.innerText.trim(),
+        number: document.querySelector('.balance-layer.cream .balance-number')?.innerText.trim(),
         rows: document.querySelectorAll('.tx-row').length,
       }))()`);
 
@@ -147,6 +145,15 @@ const scenarios = {
         const saved = [];
         const orig = URL.createObjectURL;
         URL.createObjectURL = (blob) => { saved.push(blob); return orig(blob); };
+
+        // custom app name must appear in the PDF header
+        document.querySelector('#header-title').click();
+        await new Promise(r => setTimeout(r, 200));
+        document.querySelector('#name-input').value = 'HISAB TEST';
+        document.querySelector('#sheet form').requestSubmit();
+        await new Promise(r => setTimeout(r, 300));
+        const headerName = document.querySelector('#header-title').innerText;
+
         document.querySelector('#btn-menu').click();
         await new Promise(r => setTimeout(r, 100));
         document.querySelector('[data-nav="reports"]').click();
@@ -156,6 +163,11 @@ const scenarios = {
         document.querySelector('#export-xlsx').click();
         for (let i = 0; i < 60 && saved.length < 2; i++) await new Promise(r => setTimeout(r, 100));
         URL.createObjectURL = orig;
+        const pdfText = await saved[0].text();
+        const nameInPdf = pdfText.includes('HISAB TEST');
+        // reset the name to the default
+        const db = await import('./js/db.js');
+        await db.setSetting('appName', 'CASHBOOK');
         const toB64 = (blob) => new Promise((resolve) => {
           const fr = new FileReader();
           fr.onload = () => resolve(String(fr.result).split(',')[1]);
@@ -167,6 +179,8 @@ const scenarios = {
             { name: 'report.xlsx', base64: await toB64(saved[1]) },
           ],
           sizes: saved.map(b => b.size),
+          headerName,
+          nameInPdf,
         };
       })()`);
     },

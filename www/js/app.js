@@ -1,7 +1,7 @@
 // App shell: data loading, screen router, drawer, sheets, PIN lock, back button.
 
-import { init, getAll, listCategories } from './db.js';
-import { $, closeSheet } from './ui.js';
+import { init, getAll, listCategories, getSetting, setSetting } from './db.js';
+import { $, closeSheet, el, openSheet, toast } from './ui.js';
 import { applyTheme } from './theme.js';
 import { renderDashboard } from './screens/dashboard.js';
 import { renderCategories } from './screens/categories.js';
@@ -14,6 +14,7 @@ import { hasPin, promptPin, verifyPin } from './pin.js';
 const state = {
   transactions: [],
   categories: [],
+  appName: 'CASHBOOK',
   period: 'all',
   screen: 'dashboard',
 };
@@ -28,6 +29,48 @@ const screens = {
 async function loadData() {
   state.transactions = await getAll('transactions');
   state.categories = await listCategories();
+  state.appName = await getSetting('appName', 'CASHBOOK');
+}
+
+// The name in the header is a setting; the same name is used everywhere
+// (drawer, lock screen, PDF and Excel header).
+function applyBrand() {
+  $('#header-title').textContent = state.appName;
+  $('#drawer-brand').textContent = state.appName;
+  $('#lock-title').textContent = state.appName;
+  document.title = state.appName;
+}
+
+// Clicking the header name opens a small editor. Empty resets to CASHBOOK.
+function openNameEditor() {
+  const node = el(`
+    <form>
+      <div class="sheet-handle"></div>
+      <h2 class="sheet-title">App name</h2>
+      <p class="muted" style="margin-top:-10px">Shown on the main screen and on PDF/Excel reports.</p>
+      <div class="field">
+        <input type="text" id="name-input" maxlength="30" value="${state.appName.replaceAll('"', '&quot;')}">
+      </div>
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-ghost btn-block" id="name-reset">Default</button>
+        <button type="submit" class="btn btn-income btn-block">Save</button>
+      </div>
+    </form>
+  `);
+  openSheet(node);
+  node.querySelector('#name-input').focus({ preventScroll: true });
+  node.querySelector('#name-reset').addEventListener('click', () => {
+    node.querySelector('#name-input').value = 'CASHBOOK';
+  });
+  node.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const value = node.querySelector('#name-input').value.trim() || 'CASHBOOK';
+    await setSetting('appName', value);
+    state.appName = value;
+    applyBrand();
+    closeSheet();
+    toast('Name updated');
+  });
 }
 
 function render() {
@@ -41,6 +84,7 @@ function render() {
 
 async function refresh() {
   await loadData();
+  applyBrand();
   render();
 }
 
@@ -78,6 +122,7 @@ async function boot() {
   await refresh();
 
   $('#btn-menu').addEventListener('click', () => showDrawer(true));
+  $('#header-title').addEventListener('click', openNameEditor);
   $('#btn-search').addEventListener('click', () => openSearchSheet(state));
   $('#btn-income').addEventListener('click', () => {
     if (state.screen !== 'dashboard') showScreen('dashboard');

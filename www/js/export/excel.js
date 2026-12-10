@@ -37,7 +37,7 @@ export async function exportExcel(state) {
 
   ws.mergeCells('A1:G1');
   const title = ws.getCell('A1');
-  title.value = 'CASHBOOK';
+  title.value = state.appName || 'CASHBOOK';
   title.font = font({ size: 20, bold: true });
   title.fill = fill(CREAM);
   title.alignment = { vertical: 'middle' };

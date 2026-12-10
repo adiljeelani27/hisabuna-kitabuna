@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  summarize, byAccount, splitAmount, inPeriod, filterPeriod,
-  monthlyComparison, sortNewestFirst, resolveCategoryName, ACCOUNTS,
+  summarize, byAccount, inPeriod, filterPeriod,
+  monthlyComparison, sortNewestFirst, resolveCategoryName, barWidths, ACCOUNTS,
 } from '../www/js/calc.js';
 
 const tx = (type, amount, extra = {}) => ({
@@ -57,12 +57,11 @@ test('deleting a category keeps its transactions as Uncategorized', () => {
   assert.equal(resolveCategoryName('c1', []), 'Uncategorized');
 });
 
-test('splitAmount splits the last two digits and pads to three', () => {
-  assert.deepEqual(splitAmount(500), { head: '5', tail: '00' });
-  assert.deepEqual(splitAmount(12500), { head: '125', tail: '00' });
-  assert.deepEqual(splitAmount(50), { head: '0', tail: '50' });
-  assert.deepEqual(splitAmount(0), { head: '0', tail: '00' });
-  assert.deepEqual(splitAmount(-500), { head: '-5', tail: '00' });
+test('bar widths follow spent and left, always 100 together', () => {
+  assert.deepEqual(barWidths({ in: 12000, out: 11500 }), { spent: 96, left: 4 });
+  assert.deepEqual(barWidths({ in: 1000, out: 2000 }), { spent: 100, left: 0 });
+  assert.deepEqual(barWidths({ in: 0, out: 0 }), { spent: 0, left: 100 });
+  assert.deepEqual(barWidths({ in: 0, out: 500 }), { spent: 100, left: 0 });
 });
 
 test('account balances are all-time and per account', () => {

@@ -1,6 +1,6 @@
 // Dashboard: balance block, period tabs, history list and the account bubble.
 
-import { summarize, filterPeriod, sortNewestFirst, splitAmount, resolveCategoryName } from '../calc.js';
+import { summarize, filterPeriod, sortNewestFirst, resolveCategoryName, barWidths } from '../calc.js';
 import { formatNumber, formatDateShort, periodLabel } from '../format.js';
 import { esc, periodTabsHTML } from '../ui.js';
 import { openTransactionSheet, openCategoryAssign } from './transaction.js';
@@ -9,9 +9,30 @@ import { openAccountsSheet } from './accounts.js';
 export function renderDashboard(root, state) {
   const rows = sortNewestFirst(filterPeriod(state.transactions, state.period));
   const sum = summarize(rows);
-  const split = splitAmount(sum.balance);
+  const widths = barWidths(sum);
   const netLabel = sum.net > 0 ? `+${formatNumber(sum.net)}` : formatNumber(sum.net);
   const byId = new Map(state.transactions.map((t) => [t.id, t]));
+
+  // Same content drawn twice: cream text clipped to the dark segment and ink
+  // text clipped to the lime segment, so digits stay readable at any split.
+  const content = `
+    <div class="balance-top">
+      <div class="pct">${sum.spentPct === null ? '' : `Spent ${sum.spentPct}%`}</div>
+      <div class="pct">${sum.leftPct === null ? '' : `Left ${sum.leftPct}%`}</div>
+    </div>
+    <div class="balance-numberwrap">
+      <div class="balance-number"><span class="rs">Rs</span>${esc(formatNumber(sum.balance))}</div>
+    </div>
+    <div class="balance-bottom">
+      <div class="bl-left">
+        <span class="caps-sm">Out</span>
+        <span class="amount">Rs ${esc(formatNumber(sum.out))}</span>
+      </div>
+      <div class="bl-right">
+        <span class="caps-sm">In</span>
+        <span class="amount">Rs ${esc(formatNumber(sum.in))}</span>
+      </div>
+    </div>`;
 
   root.innerHTML = `
     <div class="row-between balance-head">
@@ -19,25 +40,12 @@ export function renderDashboard(root, state) {
       <span class="caps" id="period-label">${esc(periodLabel(state.period))}</span>
     </div>
 
-    <div class="balance-block">
-      <div class="balance-half dark">
-        <div class="pct">${sum.spentPct === null ? '' : `Spent ${sum.spentPct}%`}</div>
-        <div class="balance-foot">
-          <span class="caps-sm">Out</span>
-          <span class="amount">Rs ${esc(formatNumber(sum.out))}</span>
-        </div>
-      </div>
-      <div class="balance-half lime">
-        <div class="pct">${sum.leftPct === null ? '' : `Left ${sum.leftPct}%`}</div>
-        <div class="balance-foot">
-          <span class="caps-sm">In</span>
-          <span class="amount">Rs ${esc(formatNumber(sum.in))}</span>
-        </div>
-      </div>
-      <div class="balance-num-row" role="button" tabindex="0" aria-label="Accounts breakdown">
-        <div class="balance-num head"><span class="rs">Rs</span>${esc(split.head)}</div>
-        <div class="balance-num tail">${esc(split.tail)}</div>
-      </div>
+    <div class="balance-block" style="--spent: ${widths.spent}%">
+      <div class="balance-seg dark"></div>
+      <div class="balance-seg lime"></div>
+      <div class="balance-layer cream">${content}</div>
+      <div class="balance-layer ink" aria-hidden="true">${content}</div>
+      <button class="balance-hit" aria-label="Accounts breakdown"></button>
     </div>
 
     <nav class="tabs" aria-label="Period">
@@ -77,7 +85,7 @@ export function renderDashboard(root, state) {
       renderDashboard(root, state);
       return;
     }
-    if (e.target.closest('.balance-num-row')) {
+    if (e.target.closest('.balance-hit')) {
       openAccountsSheet(state.transactions);
       return;
     }

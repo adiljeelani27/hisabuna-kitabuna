@@ -40,3 +40,9 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     Git, JDK 17 and Android SDK (platforms 37.0 + 34, build-tools 34.0.0). Capacitor 9's
     plugins need **JDK 21** for Gradle, so JDK 21 is installed too and the build uses it
     (`JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot`).
+15. **App name**: the Android launcher label is "Hisabuna Kitabuna". The name at the
+    top of the main screen is a separate, customizable setting (default CASHBOOK);
+    the same name is used in the drawer, lock screen and PDF/Excel headers.
+16. **Balance block**: dark segment = spent share, lime segment = left share, digits
+    recolour at the boundary, SPENT %/LEFT % sit in the top corners, OUT/IN + amounts
+    at the bottom (per the later layout requests).

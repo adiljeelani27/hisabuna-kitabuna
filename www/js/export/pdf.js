@@ -32,8 +32,9 @@ export async function exportPDF(state) {
   // header
   doc.setTextColor(INK);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(26);
-  doc.text('CASHBOOK', margin, 64);
+  const brand = state.appName || 'CASHBOOK';
+  doc.setFontSize(brand.length > 14 ? 18 : 26);
+  doc.text(brand, margin, 64);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.text(periodLabel(state.period).toUpperCase(), pageW - margin, 60, { align: 'right' });

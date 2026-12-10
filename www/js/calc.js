@@ -82,15 +82,13 @@ export function byAccount(txs) {
   return result;
 }
 
-// Splits the balance for the lime/dark panel: 500 -> { head: '5', tail: '00' }.
-// Padded to three digits: 50 -> { head: '0', tail: '50' }.
-export function splitAmount(n) {
-  const abs = Math.abs(Math.round(n));
-  const padded = String(abs).padStart(3, '0');
-  return {
-    head: (n < 0 ? '-' : '') + padded.slice(0, -2),
-    tail: padded.slice(-2),
-  };
+// Widths of the dark (spent) and lime (left) segments of the balance bar.
+// Always sums to 100. With no income there is no percentage: everything is
+// dark when something was spent, otherwise everything is lime.
+export function barWidths(sum) {
+  if (sum.in === 0) return sum.out > 0 ? { spent: 100, left: 0 } : { spent: 0, left: 100 };
+  const spent = Math.min(100, Math.max(0, Math.round((sum.out / sum.in) * 100)));
+  return { spent, left: 100 - spent };
 }
 
 // A deleted category must never hide a transaction: it falls back to Uncategorized.
