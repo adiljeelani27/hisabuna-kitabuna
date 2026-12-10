@@ -3,8 +3,9 @@
 Build order. Tick an item only after its tests pass and it is committed.
 
 ## Setup
-- [ ] Project scaffold (folder layout, git, package.json)
-- [ ] Read CASHBOOK_REQUIREMENTS.md and design-reference.png
+- [x] Project scaffold (folder layout, git, package.json)
+- [x] Toolchain: Node.js LTS, JDK 17, Git, Android SDK 34 (platform 34, build-tools 34.0.0, platform-tools)
+- [ ] Read CASHBOOK_REQUIREMENTS.md and design-reference.png (waiting for the files)
 
 ## Modules
 - [ ] 1. Database + calculation module, with tests
