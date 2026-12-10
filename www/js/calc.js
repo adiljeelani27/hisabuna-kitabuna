@@ -1,0 +1,123 @@
+// Balance math. Balances are never stored: every number is derived from the
+// transactions list, so edits and deletes can never leave a stale total.
+
+export const ACCOUNTS = ['Cash', 'Bank', 'Easypaisa', 'JazzCash'];
+export const PERIODS = ['all', 'day', 'week', 'month', 'year'];
+
+function parseDay(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function startOfWeek(ref) {
+  const d = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+  const offset = (d.getDay() + 6) % 7; // Monday = 0
+  d.setDate(d.getDate() - offset);
+  return d;
+}
+
+// Is a 'YYYY-MM-DD' day inside the period that contains `ref`?
+export function inPeriod(dateStr, period, ref = new Date()) {
+  if (period === 'all') return true;
+  const day = parseDay(dateStr);
+  if (period === 'day') {
+    return day.getFullYear() === ref.getFullYear() &&
+      day.getMonth() === ref.getMonth() &&
+      day.getDate() === ref.getDate();
+  }
+  if (period === 'week') {
+    const start = startOfWeek(ref);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 7);
+    return day >= start && day < end;
+  }
+  if (period === 'month') {
+    return day.getFullYear() === ref.getFullYear() && day.getMonth() === ref.getMonth();
+  }
+  if (period === 'year') {
+    return day.getFullYear() === ref.getFullYear();
+  }
+  return true;
+}
+
+export function filterPeriod(txs, period, ref = new Date()) {
+  if (period === 'all') return txs.slice();
+  return txs.filter((t) => inPeriod(t.date, period, ref));
+}
+
+export function sortNewestFirst(txs) {
+  return txs.slice().sort((a, b) =>
+    a.date === b.date ? (b.createdAt || 0) - (a.createdAt || 0) : (a.date < b.date ? 1 : -1)
+  );
+}
+
+// Totals for one list of transactions.
+// SPENT % = out / in, LEFT % = 100 - SPENT % (never below 0).
+// With no income there is no percentage at all.
+export function summarize(txs) {
+  let income = 0;
+  let out = 0;
+  for (const t of txs) {
+    if (t.type === 'income') income += t.amount;
+    else if (t.type === 'expense') out += t.amount;
+  }
+  const net = income - out;
+  let spentPct = null;
+  let leftPct = null;
+  if (income > 0) {
+    spentPct = Math.round((out / income) * 100);
+    leftPct = Math.max(0, 100 - spentPct);
+  }
+  return { in: income, out, net, balance: net, spentPct, leftPct };
+}
+
+// All-time balance for each of the four fixed accounts.
+export function byAccount(txs) {
+  const result = {};
+  for (const account of ACCOUNTS) result[account] = 0;
+  for (const t of txs) {
+    if (!(t.account in result)) continue;
+    result[t.account] += t.type === 'income' ? t.amount : -t.amount;
+  }
+  return result;
+}
+
+// Splits the balance for the lime/dark panel: 500 -> { head: '5', tail: '00' }.
+// Padded to three digits: 50 -> { head: '0', tail: '50' }.
+export function splitAmount(n) {
+  const abs = Math.abs(Math.round(n));
+  const padded = String(abs).padStart(3, '0');
+  return {
+    head: (n < 0 ? '-' : '') + padded.slice(0, -2),
+    tail: padded.slice(-2),
+  };
+}
+
+// A deleted category must never hide a transaction: it falls back to Uncategorized.
+export function resolveCategoryName(categoryId, categories) {
+  const found = categories.find((c) => c.id === categoryId);
+  return found ? found.name : 'Uncategorized';
+}
+
+// IN/OUT per month for the reports comparison, oldest month first.
+export function monthlyComparison(txs, ref = new Date(), months = 6) {
+  const buckets = [];
+  for (let i = months - 1; i >= 0; i--) {
+    const d = new Date(ref.getFullYear(), ref.getMonth() - i, 1);
+    buckets.push({
+      key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+      year: d.getFullYear(),
+      month: d.getMonth(),
+      in: 0,
+      out: 0,
+    });
+  }
+  const byKey = new Map(buckets.map((b) => [b.key, b]));
+  for (const t of txs) {
+    const bucket = byKey.get(t.date.slice(0, 7));
+    if (!bucket) continue;
+    if (t.type === 'income') bucket.in += t.amount;
+    else if (t.type === 'expense') bucket.out += t.amount;
+  }
+  return buckets.map((b) => ({ ...b, net: b.in - b.out }));
+}

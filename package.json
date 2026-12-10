@@ -1,18 +1,14 @@
 {
   "name": "cashbook",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "directories": {
-    "test": "tests"
-  },
+  "description": "Cashbook - offline expense tracker (PKR)",
+  "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test tests/",
+    "vendor": "node scripts/copy-vendor.cjs"
   },
-  "keywords": [],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
     "@capacitor/android": "^9.1.1",
     "@capacitor/app": "^9.0.2",
@@ -21,7 +17,7 @@
     "@capacitor/filesystem": "^9.0.0",
     "@capacitor/share": "^9.0.2",
     "@capacitor/status-bar": "^9.0.2",
-    "@fontsource/jost": "^5.3.1",
+    "@fontsource/jost": "^5.2.8",
     "exceljs": "^4.4.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9"

@@ -1,0 +1,124 @@
+// Node tests for the calculation module: node --test tests/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  summarize, byAccount, splitAmount, inPeriod, filterPeriod,
+  monthlyComparison, sortNewestFirst, resolveCategoryName, ACCOUNTS,
+} from '../www/js/calc.js';
+
+const tx = (type, amount, extra = {}) => ({
+  id: extra.id || Math.random().toString(36),
+  type, amount, date: '2026-12-08', account: 'Cash', categoryId: 'c1', ...extra,
+});
+
+test('income 12,000 and expense 11,500 gives balance 500, SPENT 96%, LEFT 4%', () => {
+  const s = summarize([tx('income', 12000), tx('expense', 11500)]);
+  assert.equal(s.balance, 500);
+  assert.equal(s.in, 12000);
+  assert.equal(s.out, 11500);
+  assert.equal(s.net, 500);
+  assert.equal(s.spentPct, 96);
+  assert.equal(s.leftPct, 4);
+});
+
+test('no income means no percentage at all', () => {
+  const s = summarize([tx('expense', 500)]);
+  assert.equal(s.spentPct, null);
+  assert.equal(s.leftPct, null);
+  assert.equal(s.balance, -500);
+});
+
+test('expenses above income give LEFT 0%', () => {
+  const s = summarize([tx('income', 1000), tx('expense', 2000)]);
+  assert.equal(s.spentPct, 200);
+  assert.equal(s.leftPct, 0);
+});
+
+test('empty list is all zeros', () => {
+  const s = summarize([]);
+  assert.deepEqual(s, { in: 0, out: 0, net: 0, balance: 0, spentPct: null, leftPct: null });
+});
+
+test('editing a transaction recalculates correctly', () => {
+  const rows = [tx('income', 12000), tx('expense', 11500)];
+  assert.equal(summarize(rows).balance, 500);
+  rows[1] = { ...rows[1], amount: 2000 };
+  assert.equal(summarize(rows).balance, 10000);
+});
+
+test('deleting a transaction recalculates correctly', () => {
+  const rows = [tx('income', 12000), tx('expense', 11500)];
+  assert.equal(summarize(rows.filter((_, i) => i !== 0)).balance, -11500);
+});
+
+test('deleting a category keeps its transactions as Uncategorized', () => {
+  const categories = [{ id: 'c1', name: 'Groceries' }];
+  assert.equal(resolveCategoryName('c1', categories), 'Groceries');
+  assert.equal(resolveCategoryName('c1', []), 'Uncategorized');
+});
+
+test('splitAmount splits the last two digits and pads to three', () => {
+  assert.deepEqual(splitAmount(500), { head: '5', tail: '00' });
+  assert.deepEqual(splitAmount(12500), { head: '125', tail: '00' });
+  assert.deepEqual(splitAmount(50), { head: '0', tail: '50' });
+  assert.deepEqual(splitAmount(0), { head: '0', tail: '00' });
+  assert.deepEqual(splitAmount(-500), { head: '-5', tail: '00' });
+});
+
+test('account balances are all-time and per account', () => {
+  const txs = [
+    tx('income', 1000, { account: 'Cash' }),
+    tx('expense', 300, { account: 'Cash' }),
+    tx('income', 500, { account: 'Bank' }),
+  ];
+  const b = byAccount(txs);
+  assert.equal(b.Cash, 700);
+  assert.equal(b.Bank, 500);
+  assert.equal(b.Easypaisa, 0);
+  assert.equal(b.JazzCash, 0);
+  assert.equal(Object.keys(b).length, ACCOUNTS.length);
+});
+
+test('period filter: day, week, month, year, all', () => {
+  const ref = new Date(2026, 11, 10); // Thursday 10 Dec 2026
+  assert.equal(inPeriod('2026-12-10', 'day', ref), true);
+  assert.equal(inPeriod('2026-12-09', 'day', ref), false);
+  // week starts Monday 7 Dec
+  assert.equal(inPeriod('2026-12-07', 'week', ref), true);
+  assert.equal(inPeriod('2026-12-06', 'week', ref), false);
+  assert.equal(inPeriod('2026-12-31', 'month', ref), true);
+  assert.equal(inPeriod('2026-11-30', 'month', ref), false);
+  assert.equal(inPeriod('2026-01-01', 'year', ref), true);
+  assert.equal(inPeriod('2025-12-31', 'year', ref), false);
+  assert.equal(inPeriod('2020-01-01', 'all', ref), true);
+  const txs = [tx('income', 1, { date: '2026-12-10' }), tx('income', 1, { date: '2026-12-01' })];
+  assert.equal(filterPeriod(txs, 'day', ref).length, 1);
+  assert.equal(filterPeriod(txs, 'month', ref).length, 2);
+});
+
+test('six month comparison is oldest first and sums per month', () => {
+  const ref = new Date(2026, 11, 10);
+  const rows = [
+    tx('income', 100, { date: '2026-07-02' }),
+    tx('expense', 40, { date: '2026-07-05' }),
+    tx('income', 200, { date: '2026-12-01' }),
+    tx('income', 999, { date: '2026-01-01' }), // outside the window
+  ];
+  const m = monthlyComparison(rows, ref, 6);
+  assert.equal(m.length, 6);
+  assert.equal(m[0].key, '2026-07');
+  assert.equal(m[0].in, 100);
+  assert.equal(m[0].out, 40);
+  assert.equal(m[5].key, '2026-12');
+  assert.equal(m[5].in, 200);
+  assert.equal(m.reduce((a, b) => a + b.in, 0), 300);
+});
+
+test('newest first sort', () => {
+  const rows = [
+    tx('income', 1, { date: '2026-12-01', createdAt: 1 }),
+    tx('income', 2, { date: '2026-12-08', createdAt: 2 }),
+    tx('income', 3, { date: '2026-12-08', createdAt: 3 }),
+  ];
+  assert.deepEqual(sortNewestFirst(rows).map((t) => t.amount), [3, 2, 1]);
+});
