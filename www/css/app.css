@@ -113,7 +113,9 @@ a { color: inherit; }
   inset: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  pointer-events: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
   align-items: center;
 }
 .balance-num {
@@ -131,34 +133,6 @@ a { color: inherit; }
 
 .balance-foot { display: flex; flex-direction: column; gap: 2px; }
 .balance-foot .amount { font-size: 22px; font-weight: 600; letter-spacing: 0.01em; }
-
-/* quick add bubble, as in the reference */
-.fab {
-  position: absolute;
-  right: -8px;
-  top: 62%;
-  width: 60px;
-  height: 60px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
-  backdrop-filter: blur(6px);
-  display: grid;
-  place-items: center;
-  box-shadow: var(--shadow);
-  z-index: 2;
-}
-.fab span {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--bg);
-  border: 1px solid var(--line-soft);
-  display: grid;
-  place-items: center;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--ink);
-}
 
 /* ---------- period tabs ---------- */
 

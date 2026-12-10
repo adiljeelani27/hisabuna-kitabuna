@@ -42,6 +42,18 @@ const scenarios = {
         firstRow: document.querySelector('.tx-row .tx-name').innerText.trim(),
       }))()`);
 
+      // tapping the big balance digits opens the accounts breakdown
+      results.accountsTap = await evaluate(`(async () => {
+        document.querySelector('.balance-num-row').click();
+        await new Promise(r => setTimeout(r, 300));
+        const title = document.querySelector('#sheet .sheet-title')?.innerText;
+        const rows = document.querySelectorAll('#sheet .list-row').length;
+        const fabGone = !document.querySelector('.fab');
+        const ui = await import('./js/ui.js');
+        ui.closeSheet();
+        return { title, rows, fabGone };
+      })()`);
+
       // edit the newest row (the expense) and change its amount
       results.afterEdit = await evaluate(`(async () => {
         document.querySelector('.tx-row').click();

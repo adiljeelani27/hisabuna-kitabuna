@@ -34,11 +34,10 @@ export function renderDashboard(root, state) {
           <span class="amount">Rs ${esc(formatNumber(sum.in))}</span>
         </div>
       </div>
-      <div class="balance-num-row">
+      <div class="balance-num-row" role="button" tabindex="0" aria-label="Accounts breakdown">
         <div class="balance-num head"><span class="rs">Rs</span>${esc(split.head)}</div>
         <div class="balance-num tail">${esc(split.tail)}</div>
       </div>
-      <button class="fab" id="fab-accounts" aria-label="Account breakdown"><span>&#9678;</span></button>
     </div>
 
     <nav class="tabs" aria-label="Period">
@@ -78,7 +77,7 @@ export function renderDashboard(root, state) {
       renderDashboard(root, state);
       return;
     }
-    if (e.target.closest('#fab-accounts')) {
+    if (e.target.closest('.balance-num-row')) {
       openAccountsSheet(state.transactions);
       return;
     }
