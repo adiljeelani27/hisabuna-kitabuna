@@ -1,0 +1,70 @@
+/* Design tokens. Every colour in the app comes from here - nothing is hard-coded
+   outside this file. Light theme follows design-reference.png; dark keeps the
+   same warm character with cream text on a deep warm charcoal.
+   theme.js resolves System/Light/Dark and sets data-theme on <html>. */
+
+:root {
+  /* surfaces */
+  --bg: #FAEED8;
+  --surface: #FFF6E3;
+  --surface-2: #F3E5C9;
+
+  /* text */
+  --ink: #1E1B16;
+  --ink-soft: #6E6656;
+  --ink-faint: #9A9180;
+
+  /* lines */
+  --line: #1E1B16;                    /* section rules */
+  --line-soft: rgba(30, 27, 22, 0.18); /* row separators */
+
+  /* balance block */
+  --panel-dark: #3E3A32;
+  --panel-dark-ink: #F3E9D3;
+  --panel-dark-soft: #B8B1A0;
+  --lime: #E5F489;
+  --lime-ink: #1E1B16;
+
+  /* money */
+  --green: #1E7A41;
+  --red: #BB3A28;
+  --green-btn: #1D5B33;
+  --red-btn: #A5321F;
+  --on-btn: #F7EED9;
+
+  /* misc */
+  --overlay: rgba(30, 27, 22, 0.45);
+  --shadow: 0 10px 30px rgba(30, 27, 22, 0.18);
+  --focus: #1E7A41;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #17150F;
+  --surface: #23211A;
+  --surface-2: #2C2921;
+
+  --ink: #F3E9D3;
+  --ink-soft: #B8B1A0;
+  --ink-faint: #857D6C;
+
+  --line: #F3E9D3;
+  --line-soft: rgba(243, 233, 211, 0.16);
+
+  --panel-dark: #2B2820;
+  --panel-dark-ink: #F3E9D3;
+  --panel-dark-soft: #A69E8C;
+
+  --green: #5FBF83;
+  --red: #E2705C;
+  --green-btn: #2A6B41;
+  --red-btn: #B4462F;
+  --on-btn: #F7EED9;
+
+  --overlay: rgba(0, 0, 0, 0.6);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  --focus: #5FBF83;
+
+  color-scheme: dark;
+}
