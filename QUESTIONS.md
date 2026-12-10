@@ -1,6 +1,38 @@
 # QUESTIONS
 
-Unclear points, and the choice made, so work can continue.
+The requirements document was not available, so these points were decided from the
+master prompt and the dashboard screenshot. Each line says what I chose.
 
-1. **CASHBOOK_REQUIREMENTS.md is missing.** The project folder was empty at start. I cannot build the screens, workflows W1-W18, PDF/Excel layouts or dark-mode values without it. Waiting for the file before writing app code.
-2. **design-reference.png is missing.** UI is being deferred until the screenshot is available.
+1. **CASHBOOK_REQUIREMENTS.md was never provided.** The project folder was empty.
+   I built from the master prompt plus the dashboard screenshot you pasted.
+   Screens, workflows, PDF/Excel layouts and dark-mode values are my best
+   interpretation - if the original document says otherwise, tell me and I adjust.
+2. **design-reference.png was never provided as a file.** I matched the dashboard
+   screenshot you pasted in the chat (Jost font, cream/lime/dark panels, tab row,
+   history rows, income/expense buttons, the round bubble on the right edge).
+3. **Dark mode hex values** (the document's section 12 is missing): I kept the warm
+   character - background #17150F, surface #23211A, cream text #F3E9D3, same lime
+   #E5F489, lighter green #5FBF83 and red #E2705C for readable money colours.
+4. **The round bubble** on the right of the balance block is treated as the account
+   breakdown button (the prompt lists an "account breakdown sheet").
+5. **Periods**: DAY = today, WEEK = Monday to Sunday (this week), MONTH = this month,
+   YEAR = this year, ALL = everything. The period header shows the date range label
+   (ALL TIME, THIS WEEK, DEC 2026, 2026 or the day).
+6. **Percentages**: SPENT % = OUT / IN rounded, LEFT % = 100 - SPENT % with a floor
+   of 0. When IN = 0 both percentages are hidden (matching your example rules).
+7. **Negative balance** (expenses above income): the number shows a minus sign in
+   front of the dark-panel part.
+8. **Categories** are simple names, seeded with Salary, Groceries, Food & Dining,
+   Utilities, Transport, Shopping, Health, Rent, Other and sorted by name.
+   Deleting one never deletes transactions - they show as Uncategorized.
+9. **PIN**: 4 digits, optional, stored only as a salted PBKDF2-SHA256 hash.
+   When set, it is asked at start and again when the app comes back from the
+   background. Backups deliberately exclude the PIN.
+10. **Excel export** has two sheets: Transactions (styled, with SUM formulas) and
+    Accounts (SUMIF formulas that stay live when you edit the data).
+11. **PDF export** uses Helvetica because only Jost woff2 is available and jsPDF
+    needs TTF to embed a custom font (the prompt allowed this fallback).
+12. **Backup/restore** uses the native file share on Android (Filesystem + Share)
+    and a normal file download/picker in a browser.
+13. **Bottom action buttons**: INCOME opens the form in income mode, EXPENSE in
+    expense mode; the type cannot be changed when editing an existing entry.
