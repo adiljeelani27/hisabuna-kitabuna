@@ -23,6 +23,6 @@ Build order. Tick an item only after its tests pass and it is committed.
 
 ## Release
 - [x] Debug APK -> release/Cashbook-debug.apk
-- [ ] Signed release APK -> release/Cashbook.apk (+ KEYSTORE_INFO.txt)
-- [ ] Verify APK (exists, size, no INTERNET permission)
-- [ ] Final report + QUESTIONS.md
+- [x] Signed release APK -> release/Cashbook.apk (+ KEYSTORE_INFO.txt)
+- [x] Verify APK (exists, size, no INTERNET permission)
+- [x] Final report + QUESTIONS.md

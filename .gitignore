@@ -5,5 +5,6 @@ android/build/
 android/local.properties
 android/keystore.properties
 release/*.keystore
+release/*.apk
 tests/out/
 *.log

@@ -36,3 +36,7 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     and a normal file download/picker in a browser.
 13. **Bottom action buttons**: INCOME opens the form in income mode, EXPENSE in
     expense mode; the type cannot be changed when editing an existing entry.
+14. **Build environment**: this PC had no toolchain at all. I installed Node.js LTS,
+    Git, JDK 17 and Android SDK (platforms 37.0 + 34, build-tools 34.0.0). Capacitor 9's
+    plugins need **JDK 21** for Gradle, so JDK 21 is installed too and the build uses it
+    (`JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot`).

@@ -361,7 +361,24 @@ const scenarios = {
         let invalidMsg = '';
         try { backup.validateBackup(badPayload); invalidMsg = 'ACCEPTED?!'; } catch (e) { invalidMsg = e.message; }
 
-        return { good, bad, has, afterRemove, validOk, invalidMsg };
+        // full restore round-trip against the real IndexedDB
+        const db = await import('./js/db.js');
+        const snapshot = {
+          app: 'cashbook', version: 1,
+          data: {
+            transactions: await db.getAll('transactions'),
+            categories: await db.getAll('categories'),
+            settings: (await db.getAll('settings')).filter(s => !s.key.startsWith('pin')),
+          },
+        };
+        await db.add('transactions', { id: 'temp-1', type: 'expense', amount: 999, date: '2026-12-10', account: 'Bank', categoryId: 'none' });
+        const beforeRestore = (await db.getAll('transactions')).length;
+        const file = new File([JSON.stringify(snapshot)], 'backup.json', { type: 'application/json' });
+        const restored = await backup.restoreBackupFile(file);
+        const afterRestore = (await db.getAll('transactions')).length;
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+
+        return { good, bad, has, afterRemove, validOk, invalidMsg, beforeRestore, afterRestore, restoredTx: restored.transactions };
       })()`);
     },
   },
