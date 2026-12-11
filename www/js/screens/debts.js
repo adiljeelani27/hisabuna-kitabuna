@@ -49,7 +49,7 @@ function statusTag(record, info) {
 }
 
 export function renderDebts(root, state) {
-  const ui = state.debtsUi || (state.debtsUi = { kind: 'payable', status: 'all', query: '' });
+  const ui = state.debtsUi || (state.debtsUi = { kind: 'payable', status: 'all', query: '', searchOpen: false });
   if (ui.kind !== 'receivable') ui.kind = 'payable';
   const today = todayStr();
   const records = state.debts || [];
@@ -88,13 +88,25 @@ export function renderDebts(root, state) {
     </nav>
 
     <div class="debt-toolbar">
-      <input type="search" id="debt-search" class="debt-search" placeholder="Search ${esc(meta.plural.toLowerCase())} by name" value="${esc(ui.query)}" autocomplete="off">
+      <button type="button" class="icon-btn debt-search-toggle" id="debt-search-toggle"
+        aria-label="Search ${esc(meta.plural.toLowerCase())}" aria-expanded="${ui.searchOpen || ui.query ? 'true' : 'false'}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      </button>
+      <div class="debt-filter-scroll">
+        <div class="debt-filter" role="tablist" aria-label="Status filter">
+          ${FILTERS.map(([key, label]) =>
+            `<button class="chip ${ui.status === key ? 'active' : ''}" data-filter="${key}">${label}</button>`).join('')}
+        </div>
+      </div>
     </div>
 
-    <div class="debt-filter" role="tablist" aria-label="Status filter">
-      ${FILTERS.map(([key, label]) =>
-        `<button class="chip ${ui.status === key ? 'active' : ''}" data-filter="${key}">${label}</button>`).join('')}
-    </div>
+    ${ui.searchOpen || ui.query ? `
+    <div class="debt-search-row">
+      <input type="search" id="debt-search" class="debt-search" placeholder="Search ${esc(meta.plural.toLowerCase())} by name" value="${esc(ui.query)}" autocomplete="off">
+      <button type="button" class="icon-btn debt-search-close" id="debt-search-close" aria-label="Close search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>` : ''}
 
     ${rows.length === 0
       ? `<div class="empty-state"><strong>Nothing here</strong>${
@@ -155,13 +167,36 @@ export function renderDebts(root, state) {
   });
 
   const search = root.querySelector('#debt-search');
-  search.addEventListener('input', () => {
+  search?.addEventListener('input', () => {
     ui.query = search.value;
     renderDebts(root, state);
     const next = root.querySelector('#debt-search');
     next.focus({ preventScroll: true });
     next.setSelectionRange(next.value.length, next.value.length);
   });
+
+  root.querySelector('#debt-search-toggle').addEventListener('click', () => {
+    ui.searchOpen = true;
+    renderDebts(root, state);
+    root.querySelector('#debt-search')?.focus({ preventScroll: true });
+  });
+
+  root.querySelector('#debt-search-close')?.addEventListener('click', () => {
+    ui.query = '';
+    ui.searchOpen = false;
+    renderDebts(root, state);
+  });
+
+  // Keep the selected status chip visible in the single-line scroller.
+  root.querySelector('.debt-filter .chip.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const filterScroll = root.querySelector('.debt-filter-scroll');
+  const updateFilterFade = () => {
+    if (!filterScroll) return;
+    const atEnd = filterScroll.scrollLeft + filterScroll.clientWidth >= filterScroll.scrollWidth - 2;
+    filterScroll.classList.toggle('at-end', atEnd);
+  };
+  filterScroll?.addEventListener('scroll', updateFilterFade, { passive: true });
+  updateFilterFade();
 
   root.querySelector('#debt-add').addEventListener('click', () => openDebtForm({ kind: ui.kind, state }));
 

@@ -424,6 +424,9 @@ const scenarios = {
           title: document.querySelector('#screen-debts .page-title')?.innerText,
           dashboardHidden: document.querySelector('#screen-dashboard').hidden,
           actionBarGone: document.querySelector('#action-bar').hidden,
+          filterTops: [...document.querySelectorAll('.debt-filter .chip')]
+            .map((c) => Math.round(c.getBoundingClientRect().top)),
+          searchCollapsed: !document.querySelector('#debt-search'),
         };
       })()`);
       await shoot('screen-debts-empty');
@@ -550,7 +553,9 @@ const scenarios = {
         }));
         close();
 
-        // 8. search by name
+        // 8. search by name (the bar is collapsed behind the icon)
+        document.querySelector('#debt-search-toggle').click();
+        await wait(200);
         const search = document.querySelector('#debt-search');
         search.value = 'ali';
         search.dispatchEvent(new Event('input', { bubbles: true }));
