@@ -62,12 +62,12 @@ export function renderDebts(root, state) {
     const m = KIND_META[kind];
     const s = summary[kind];
     const state = s.openCount === 0 ? 'Nothing outstanding'
-      : `${s.openCount} open${s.overdueCount ? ` · ${s.overdueCount} overdue` : ''}`;
+      : `${s.openCount} pending${s.overdueCount ? ` · ${s.overdueCount} overdue` : ''}`;
     return `
       <button class="debt-card ${kind}" data-card="${kind}">
         <span class="caps-sm">${esc(m.plural)}</span>
         <span class="amount">Rs ${esc(formatNumber(s.outstanding))}</span>
-        <span class="sub">${esc(m.owner)} · ${state}</span>
+        <span class="sub">${state}</span>
       </button>`;
   };
 
@@ -96,15 +96,11 @@ export function renderDebts(root, state) {
         `<button class="chip ${ui.status === key ? 'active' : ''}" data-filter="${key}">${label}</button>`).join('')}
     </div>
 
-    <button class="btn ${ui.kind === 'payable' ? 'btn-expense' : 'btn-income'} btn-block debt-add" id="debt-add">
-      + Add ${ui.kind === 'payable' ? 'payable' : 'receivable'}
-    </button>
-
     ${rows.length === 0
       ? `<div class="empty-state"><strong>Nothing here</strong>${
           ui.query || ui.status !== 'all'
             ? 'No record matches this filter.'
-            : `Add a ${ui.kind} to track money ${ui.kind === 'payable' ? 'you owe' : 'owed to you'}.`}</div>`
+            : `Add a ${ui.kind} to start tracking.`}</div>`
       : `<ul class="debt-list">
           ${rows.map((record) => {
             const info = debtInfo(record);
@@ -127,6 +123,12 @@ export function renderDebts(root, state) {
           }).join('')}
         </ul>`}
     <p class="debt-footnote">Totals above are outstanding only. Payments move real money through the accounts you pick.</p>
+
+    <div class="action-bar debt-add-bar">
+      <button class="btn ${ui.kind === 'payable' ? 'btn-expense' : 'btn-income'} btn-block" id="debt-add">
+        + Add ${ui.kind === 'payable' ? 'payable' : 'receivable'}
+      </button>
+    </div>
   `;
 
   root.querySelectorAll('[data-card]').forEach((button) => {
@@ -181,7 +183,6 @@ export async function openDebtForm({ kind = 'payable', record = null, state }) {
       <div class="type-banner ${meta.txType === 'income' ? 'income' : 'expense'}" style="height:66px;font-size:22px">
         <span class="type-sign">${meta.txType === 'income' ? '+' : '−'}</span>
         <span class="type-word">${esc(meta.label)}</span>
-        <span class="type-note">${esc(meta.owner)}</span>
       </div>
 
       <div class="field">

@@ -636,7 +636,7 @@ input.debt-search:focus { border-color: var(--focus); outline: none; }
   padding: 10px 0 4px;
 }
 .debt-filter .chip { flex: none; white-space: nowrap; padding: 7px 13px; font-size: 13px; }
-.debt-add { margin: 14px 0 8px; height: 58px; }
+.debt-add-bar { grid-template-columns: 1fr; }
 
 .debt-list { list-style: none; margin: 0; padding: 0; }
 .debt-row {

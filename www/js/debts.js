@@ -10,7 +10,6 @@ export const KIND_META = {
   payable: {
     label: 'Payable',
     plural: 'Payables',
-    owner: 'You owe',
     category: 'Debt Repayment',
     txType: 'expense',
     action: 'Record payment',
@@ -20,7 +19,6 @@ export const KIND_META = {
   receivable: {
     label: 'Receivable',
     plural: 'Receivables',
-    owner: 'Owed to you',
     category: 'Loan Recovery',
     txType: 'income',
     action: 'Record received',

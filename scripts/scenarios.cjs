@@ -58,6 +58,11 @@ const scenarios = {
         return {
           debtsShown: !document.querySelector('#screen-debts').hidden,
           header: document.querySelector('#header-title-text').innerText,
+          headerFont: getComputedStyle(document.querySelector('#header-title')).fontSize,
+          headerClipped: (() => {
+            const n = document.querySelector('#header-title-text');
+            return n.scrollWidth > n.clientWidth + 1;
+          })(),
           drawerLabel: document.querySelector('#drawer-debts').innerText,
         };
       })()`);

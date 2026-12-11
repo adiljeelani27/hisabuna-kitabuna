@@ -52,7 +52,7 @@ function applyBrand() {
   const name = sectionName(state);
   $('#header-title-text').textContent = name;
   // long names shrink so they never collide with the two header icons
-  title.style.fontSize = name.length > 14 ? '22px' : name.length > 10 ? '26px' : '';
+  title.style.fontSize = name.length > 20 ? '17px' : name.length > 14 ? '22px' : name.length > 10 ? '26px' : '';
   $('#drawer-brand').textContent = APP_NAME;
   $('#drawer-debts').textContent = state.debtsName;
   document.title = APP_NAME;
