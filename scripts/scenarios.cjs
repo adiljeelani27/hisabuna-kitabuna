@@ -282,6 +282,270 @@ const scenarios = {
     },
   },
 
+  // Liabilities & receivables: separate dashboard, partial/full settlements,
+  // account movement only on payment, statuses, filters, restart persistence.
+  debts: {
+    colorScheme: 'light',
+    async run({ evaluate, send }) {
+      const files = [];
+      const shoot = async (name) => {
+        const shot = await send('Page.captureScreenshot', { format: 'png' });
+        files.push({ name: `${name}.png`, base64: shot.data });
+      };
+
+      const nav = await evaluate(`(async () => {
+        document.querySelector('#btn-menu').click();
+        await new Promise(r => setTimeout(r, 120));
+        const links = [...document.querySelectorAll('.drawer-link')].map(b => b.innerText.trim());
+        document.querySelector('[data-nav="debts"]').click();
+        await new Promise(r => setTimeout(r, 350));
+        return {
+          links,
+          title: document.querySelector('#screen-debts .page-title')?.innerText,
+          dashboardHidden: document.querySelector('#screen-dashboard').hidden,
+          actionBarGone: document.querySelector('#action-bar').hidden,
+        };
+      })()`);
+      await shoot('screen-debts-empty');
+
+      const created = await evaluate(`(async () => {
+        const out = {};
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const db = await import('./js/db.js');
+        const calc = await import('./js/calc.js');
+        const ui = await import('./js/ui.js');
+        const pads = (n) => String(n).padStart(2, '0');
+        const day = (d) => d.getFullYear() + '-' + pads(d.getMonth() + 1) + '-' + pads(d.getDate());
+        const now = new Date();
+        const today = day(now);
+        const yest = new Date(now); yest.setDate(yest.getDate() - 1);
+        const yesterday = day(yest);
+
+        const addDebt = async (name, amount, due, note) => {
+          document.querySelector('#debt-add').click();
+          await wait(280);
+          document.querySelector('#debt-person').value = name;
+          document.querySelector('#debt-amount').value = String(amount);
+          document.querySelector('#debt-due').value = due;
+          document.querySelector('#debt-note').value = note;
+          document.querySelector('#sheet form').requestSubmit();
+          await wait(550);
+        };
+        const detail = () => ({
+          title: document.querySelector('#sheet .sheet-title')?.innerText,
+          status: document.querySelector('#sheet .debt-detail-head .status')?.innerText.trim(),
+          values: [...document.querySelectorAll('#sheet .debt-stats .value')].map(n => n.innerText.trim()),
+          history: [...document.querySelectorAll('#sheet .settle-row')].length,
+          due: document.querySelector('#sheet .debt-due')?.innerText.trim(),
+          settleButton: Boolean(document.querySelector('#sheet #debt-settle')),
+        });
+        const close = () => ui.closeSheet();
+        const pay = async (amount) => {
+          document.querySelector('#debt-settle').click();
+          await wait(300);
+          document.querySelector('#settle-amount').value = String(amount);
+          document.querySelector('#sheet form').requestSubmit();
+          await wait(700);
+        };
+
+        out.summary0 = [...document.querySelectorAll('.debt-card .amount')].map(n => n.innerText.trim());
+
+        // 1. payable: creating it must NOT touch accounts or transactions
+        await addDebt('Ahmed', 5000, today, 'Furniture');
+        out.payableDetail0 = detail();
+        out.txAfterCreate = (await db.getAll('transactions')).length;
+        out.cashAfterCreate = calc.byAccount(await db.getAll('transactions'), ['Cash']).Cash;
+        close();
+
+        // 2. receivable, already overdue
+        [...document.querySelectorAll('[data-kind="receivable"]')][0].click();
+        await wait(250);
+        await addDebt('Ali', 3000, yesterday, 'Bike repair');
+        out.receivableDetail0 = detail();
+        close();
+
+        out.summaryAfterBoth = [...document.querySelectorAll('.debt-card .amount')].map(n => n.innerText.trim());
+        out.payableRows = [...document.querySelectorAll('.debt-row')].map(r => r.innerText.replace(/\\s+/g, ' ').trim());
+
+        // 3. overdue filter on the receivable side shows Ali
+        [...document.querySelectorAll('[data-filter="overdue"]')][0].click();
+        await wait(250);
+        out.overdueFilter = [...document.querySelectorAll('.debt-row .debt-name')].map(n => n.innerText.trim());
+        [...document.querySelectorAll('[data-filter="all"]')][0].click();
+        await wait(200);
+
+        // 4. partial payment of the payable from Cash
+        [...document.querySelectorAll('[data-kind="payable"]')][0].click();
+        await wait(250);
+        document.querySelector('.debt-row').click();
+        await wait(300);
+        await pay(2000);
+        out.afterPartial = detail();
+
+        let txs = await db.getAll('transactions');
+        out.txAfterPartial = txs.length;
+        out.partialTx = txs[0] && {
+          type: txs[0].type, amount: txs[0].amount, account: txs[0].account,
+          linked: Boolean(txs[0].debtId && txs[0].settlementId),
+          note: txs[0].note,
+        };
+        const cats = await db.listCategories();
+        out.debtCategory = cats.find(c => c.id === txs[0].categoryId)?.name;
+        out.cashAfterPartial = calc.byAccount(txs, ['Cash']).Cash;
+        close();
+
+        // 5. finish the payable
+        document.querySelector('.debt-row').click();
+        await wait(300);
+        await pay(3000);
+        out.afterFull = detail();
+        txs = await db.getAll('transactions');
+        out.txAfterFull = txs.length;
+        out.payableSummary = document.querySelector('.debt-card.payable .amount').innerText.trim();
+        close();
+
+        // 6. overpaying / double-posting is refused
+        const store = await import('./js/debt-store.js');
+        const debts = await store.listDebts();
+        const ahmed = debts.find(d => d.person === 'Ahmed');
+        try {
+          await store.recordSettlement(ahmed.id, { amount: 100, account: 'Cash', date: today, note: '' });
+          out.duplicate = 'ALLOWED';
+        } catch (e) {
+          out.duplicate = e.message;
+        }
+        out.txAfterDuplicate = (await db.getAll('transactions')).length;
+
+        // 7. partial collection on the receivable
+        [...document.querySelectorAll('[data-kind="receivable"]')][0].click();
+        await wait(250);
+        document.querySelector('.debt-row').click();
+        await wait(300);
+        await pay(1000);
+        out.receivablePartial = detail();
+        txs = await db.getAll('transactions');
+        out.receivableTx = txs.filter(t => t.type === 'income').map(t => ({
+          amount: t.amount, account: t.account,
+          category: cats.find(c => c.id === t.categoryId)?.name,
+        }));
+        close();
+
+        // 8. search by name
+        const search = document.querySelector('#debt-search');
+        search.value = 'ali';
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+        await wait(300);
+        out.searchRows = [...document.querySelectorAll('.debt-row .debt-name')].map(n => n.innerText.trim());
+        out.zeroSearch = (() => {
+          const s = document.querySelector('#debt-search');
+          s.value = 'zzz';
+          s.dispatchEvent(new Event('input', { bubbles: true }));
+          return document.querySelectorAll('.debt-row').length;
+        })();
+        await wait(200);
+
+        // 9. undo one payment, then put it back: balance follows each move
+        const found = document.querySelector('#debt-search');
+        found.value = '';
+        found.dispatchEvent(new Event('input', { bubbles: true }));
+        await wait(300);
+        [...document.querySelectorAll('[data-kind="payable"]')][0].click();
+        await wait(250);
+        document.querySelector('.debt-row').click();
+        await wait(300);
+        document.querySelectorAll('#sheet [data-del-settle]')[1].click();
+        await wait(300);
+        document.querySelector('#sheet [data-act="ok"]').click();
+        await wait(700);
+        out.afterUndo = detail();
+        txs = await db.getAll('transactions');
+        out.cashAfterUndo = calc.byAccount(txs, ['Cash']).Cash;
+        close();
+
+        // 10. delete the receivable (and its linked collection)
+        [...document.querySelectorAll('[data-kind="receivable"]')][0].click();
+        await wait(250);
+        document.querySelector('.debt-row').click();
+        await wait(300);
+        document.querySelector('#debt-delete').click();
+        await wait(300);
+        out.deleteMessage = document.querySelector('#sheet .muted')?.innerText;
+        document.querySelector('#sheet [data-act="ok"]').click();
+        await wait(700);
+        out.recordsAfterDelete = (await store.listDebts()).length;
+        out.txAfterDelete = (await db.getAll('transactions')).length;
+
+        // 11. the main dashboard never shows debts
+        document.querySelector('#btn-menu').click();
+        await wait(120);
+        document.querySelector('[data-nav="dashboard"]').click();
+        await wait(350);
+        out.dashboard = {
+          hasCards: Boolean(document.querySelector('#screen-dashboard .debt-card')),
+          text: document.querySelector('#screen-dashboard').innerText.replace(/\\s+/g, ' ').slice(0, 160),
+          balance: document.querySelector('.balance-layer.cream .balance-number')?.innerText.replace(/\\s+/g, ' ').trim(),
+        };
+
+        // 12. reminder defaults + plan exist even in the browser
+        const reminders = await import('./js/reminders.js');
+        const debtsNow = await store.listDebts();
+        out.reminderSupported = reminders.remindersSupported();
+        out.reminderSettings = await reminders.getReminderSettings();
+        out.planForAhmed = (await import('./js/debts.js')).reminderPlan(
+          debtsNow.find(d => d.person === 'Ahmed') || { dueDate: today, amount: 1, payments: [] }, '09:00').length;
+
+        // Back to the ledger (payables side) for the screenshot, toast faded.
+        document.querySelector('#btn-menu').click();
+        await wait(150);
+        document.querySelector('[data-nav="debts"]').click();
+        await wait(350);
+        [...document.querySelectorAll('[data-kind="payable"]')][0].click();
+        await wait(1800);
+        return out;
+      })()`);
+      await shoot('screen-debts-payable');
+
+      // 13. restart: reload and check everything is still there
+      await send('Page.reload');
+      await new Promise((r) => setTimeout(r, 1600));
+      const restarted = await evaluate(`(async () => {
+        const db = await import('./js/db.js');
+        const store = await import('./js/debt-store.js');
+        const debts = await store.listDebts();
+        const ahmed = debts.find(d => d.person === 'Ahmed');
+        document.querySelector('#btn-menu').click();
+        await new Promise(r => setTimeout(r, 120));
+        document.querySelector('[data-nav="debts"]').click();
+        await new Promise(r => setTimeout(r, 350));
+        const row = [...document.querySelectorAll('.debt-row')].find(r => r.innerText.includes('Ahmed'));
+        row?.click();
+        await new Promise(r => setTimeout(r, 350));
+        return {
+          records: debts.length,
+          paid: ahmed?.payments?.length,
+          remaining: (await import('./js/debts.js')).debtInfo(ahmed || {}).remaining,
+          rowStatus: document.querySelector('#sheet .debt-detail-head .status')?.innerText.trim(),
+          history: document.querySelectorAll('#sheet .settle-row').length,
+          dashboardTx: (await db.getAll('transactions')).length,
+        };
+      })()`);
+      await shoot('sheet-debt-detail');
+
+      await evaluate(`(async () => {
+        const ui = await import('./js/ui.js');
+        ui.closeSheet();
+        document.querySelector('.debt-row')?.click();
+        await new Promise(r => setTimeout(r, 250));
+        document.querySelector('#debt-settle')?.click();
+        await new Promise(r => setTimeout(r, 300));
+      })()`);
+      await shoot('sheet-debt-settle');
+      await evaluate(`(async () => { const ui = await import('./js/ui.js'); ui.closeSheet(); })()`);
+
+      return { nav, created, restarted, __files: files, __dir: 'screens' };
+    },
+  },
+
   // Captures a screenshot of every sheet and screen into tests/screens/.
   screens: {
     colorScheme: 'light',

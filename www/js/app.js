@@ -2,6 +2,8 @@
 
 import { init, getAll, listCategories, getSetting, setSetting } from './db.js';
 import { listAccounts } from './accounts.js';
+import { listDebts } from './debt-store.js';
+import { reconcileReminders, launchRecordId, onReminderTap } from './reminders.js';
 import { $, closeSheet, el, openSheet, toast } from './ui.js';
 import { applyTheme } from './theme.js';
 import { renderDashboard } from './screens/dashboard.js';
@@ -11,6 +13,7 @@ import { renderSettings } from './screens/settings.js';
 import { openSearchSheet } from './screens/search.js';
 import { openTransactionSheet } from './screens/transaction.js';
 import { openAccountsSheet } from './screens/accounts.js';
+import { renderDebts, openDebtDetail, prepareDebtFromNotification } from './screens/debts.js';
 import { hasPin, promptPin, verifyPin } from './pin.js';
 
 const DEFAULT_APP_NAME = 'Hisabuna Kitabuna';
@@ -19,6 +22,7 @@ const state = {
   transactions: [],
   categories: [],
   accounts: ['Cash'],
+  debts: [],
   appName: DEFAULT_APP_NAME,
   period: 'all',
   screen: 'dashboard',
@@ -29,12 +33,14 @@ const screens = {
   categories: $('#screen-categories'),
   reports: $('#screen-reports'),
   settings: $('#screen-settings'),
+  debts: $('#screen-debts'),
 };
 
 async function loadData() {
   state.transactions = await getAll('transactions');
   state.categories = await listCategories();
   state.accounts = await listAccounts();
+  state.debts = await listDebts();
   state.appName = await getSetting('appName', DEFAULT_APP_NAME);
 }
 
@@ -89,12 +95,15 @@ function render() {
   else if (state.screen === 'categories') renderCategories(screens.categories, state);
   else if (state.screen === 'reports') renderReports(screens.reports, state);
   else if (state.screen === 'settings') renderSettings(screens.settings, state);
+  else if (state.screen === 'debts') renderDebts(screens.debts, state);
 }
 
 async function refresh() {
   await loadData();
   applyBrand();
   render();
+  // Keep due-date alarms in step with today's dates and outstanding amounts.
+  reconcileReminders().catch(() => {});
 }
 
 function showScreen(name) {
@@ -133,6 +142,20 @@ async function boot() {
   if (await hasPin()) await lockApp();
   await refresh();
 
+  const openFromNotification = async (recordId) => {
+    const record = await prepareDebtFromNotification(recordId, state);
+    if (!record) {
+      toast('That record no longer exists');
+      return;
+    }
+    showScreen('debts');
+    openDebtDetail(record.id, state);
+  };
+  onReminderTap((recordId) => { openFromNotification(recordId).catch(() => {}); });
+  launchRecordId()
+    .then((recordId) => { if (recordId) openFromNotification(recordId).catch(() => {}); })
+    .catch(() => {});
+
   $('#btn-menu').addEventListener('click', () => showDrawer(true));
   $('#header-title').addEventListener('click', openNameEditor);
   $('#btn-search').addEventListener('click', () => openSearchSheet(state));
@@ -170,7 +193,11 @@ async function boot() {
   });
   const App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
   if (App) {
-    App.addListener('appStateChange', ({ isActive }) => { if (isActive) relock(); });
+    App.addListener('appStateChange', ({ isActive }) => {
+      if (!isActive) return;
+      relock();
+      reconcileReminders().catch(() => {});
+    });
     App.addListener('backButton', ({ canGoBack }) => {
       if (!$('#sheet-backdrop').hidden) { closeSheet(); return; }
       if (!$('#drawer').hidden) { showDrawer(false); return; }

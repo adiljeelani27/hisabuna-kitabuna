@@ -4,6 +4,8 @@
 Cashbook: an offline Android expense app (Capacitor shell + plain HTML/CSS/vanilla JS).
 App id `com.aadi.cashbook`, shown as "Hisabuna Kitabuna". Currency PKR, whole rupees.
 Accounts: Cash is the default; every other name is user-defined (settings key `accounts`).
+Liabilities & Receivables is a separate ledger (`debts` store) that never touches the
+cashbook balance until a settlement is recorded.
 
 ## Golden rules
 1. `CASHBOOK_REQUIREMENTS.md` is the source of truth for behaviour. `design-reference.png` is the source of truth for visuals. If they disagree, the screenshot wins for visuals, the document for behaviour.
@@ -13,8 +15,12 @@ Accounts: Cash is the default; every other name is user-defined (settings key `a
 5. Light and dark themes both supported. PDF and Excel are always light.
 6. Fully offline: no fetch, no CDN, no Google Fonts, no analytics. CSP meta tag blocks all remote origins.
 7. PIN is only ever stored as a salted hash (Web Crypto). Never the plain PIN.
-8. Data lives in IndexedDB (transactions, categories, settings). `navigator.storage.persist()` at start.
+8. Data lives in IndexedDB (transactions, categories, settings, debts). `navigator.storage.persist()` at start.
 9. Money is integer rupees. No decimals anywhere in the UI.
+10. Outstanding payables/receivables never count as balance. Only a recorded settlement
+    writes a transaction (with `debtId` + `settlementId`), and the write is atomic.
+11. Reminders are local AlarmManager alarms through the `Reminders` Capacitor plugin;
+    no push service and no network. Keep the notification id stable per record.
 
 ## Workflow
 - Build one module at a time in the order in `TASKS.md`.

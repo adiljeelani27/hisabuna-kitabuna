@@ -1,8 +1,8 @@
-// Small IndexedDB wrapper. Three stores: transactions, categories, settings.
+// Small IndexedDB wrapper. Stores: transactions, categories, settings, debts.
 // Nothing else in the app touches IndexedDB directly.
 
 const DB_NAME = 'cashbook';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 export const DEFAULT_CATEGORIES = [
   'Salary', 'Groceries', 'Food & Dining', 'Utilities', 'Transport',
@@ -29,6 +29,13 @@ function open() {
       }
       if (!db.objectStoreNames.contains('settings')) {
         db.createObjectStore('settings', { keyPath: 'key' });
+      }
+      // Liabilities & receivables. Only real money movements create
+      // transactions; these records never touch the balance on their own.
+      if (!db.objectStoreNames.contains('debts')) {
+        const store = db.createObjectStore('debts', { keyPath: 'id' });
+        store.createIndex('kind', 'kind');
+        store.createIndex('person', 'person');
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -81,12 +88,30 @@ export function del(storeName, key) {
 // All-or-nothing: a bad file can never leave half-restored data.
 export function replaceAll(data) {
   return open().then((db) => new Promise((resolve, reject) => {
-    const stores = ['transactions', 'categories', 'settings'];
+    const stores = ['transactions', 'categories', 'settings', 'debts'];
     const tx = db.transaction(stores, 'readwrite');
     for (const name of stores) {
       const store = tx.objectStore(name);
       store.clear();
       for (const row of data[name] || []) store.put(row);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  }));
+}
+
+// Several stores written in ONE transaction. Used for a settlement, where the
+// payment history and its account transaction must both land or neither does.
+export function batch(ops) {
+  return open().then((db) => new Promise((resolve, reject) => {
+    const stores = [...new Set(ops.map((op) => op.store))];
+    const tx = db.transaction(stores, 'readwrite');
+    for (const op of ops) {
+      const store = tx.objectStore(op.store);
+      if (op.op === 'add') store.add(op.value);
+      else if (op.op === 'put') store.put(op.value);
+      else if (op.op === 'delete') store.delete(op.key);
     }
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);

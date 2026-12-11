@@ -20,6 +20,7 @@ export async function exportBackup() {
     data: {
       transactions: await getAll('transactions'),
       categories: await getAll('categories'),
+      debts: await getAll('debts'),
       settings,
     },
   };
@@ -49,6 +50,20 @@ export function validateBackup(payload) {
   for (const s of d.settings) {
     if (typeof s.key !== 'string') throw new Error('Backup has an invalid setting');
   }
+  // Debts are optional so backups made before this feature still restore.
+  if (d.debts !== undefined) {
+    if (!Array.isArray(d.debts)) throw new Error('Backup has an invalid debts section');
+    for (const debt of d.debts) {
+      if (typeof debt.id !== 'string' || !['payable', 'receivable'].includes(debt.kind) ||
+          typeof debt.person !== 'string' || !Number.isInteger(debt.amount) || debt.amount <= 0 ||
+          !DATE_RE.test(String(debt.date))) {
+        throw new Error('Backup has an invalid debt record');
+      }
+      if (debt.payments !== undefined && !Array.isArray(debt.payments)) {
+        throw new Error('Backup has invalid settlement history');
+      }
+    }
+  }
   return d;
 }
 
@@ -66,6 +81,7 @@ export async function restoreBackupFile(file) {
   return {
     transactions: data.transactions.length,
     categories: data.categories.length,
+    debts: (data.debts || []).length,
   };
 }
 

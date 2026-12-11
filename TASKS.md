@@ -20,9 +20,18 @@ Build order. Tick an item only after its tests pass and it is committed.
 - [x] 10. Backup and restore
 - [x] 11. PIN lock and Settings (theme switch)
 - [x] 12. Android shell (Capacitor, back button, relock, icon)
+- [x] 13. Liabilities & Receivables (separate dashboard, partial/full settlements,
+      account movement only on payment, statuses, due/overdue, search and filters,
+      settlement history, backup/restore) with `tests/debts.test.js` and the `debts`
+      CDP scenario
+- [x] 14. Due-date device reminders (native AlarmManager plugin, 9:00 AM default,
+      settable time, per-type and per-record switches, reboot restore, tap-to-open)
+- [ ] 15. On-device check of the reminders (permission prompt, test notification,
+      tap opens the record, icon after install) - waiting for the phone to reconnect
 
 ## Release
 - [x] Debug APK -> release/Cashbook-debug.apk
 - [x] Signed release APK -> release/Cashbook.apk (+ KEYSTORE_INFO.txt)
-- [x] Verify APK (exists, size, no INTERNET permission)
+- [x] Verify APK (exists, size, still no INTERNET permission; notification, boot and
+      exact-alarm permissions present)
 - [x] Final report + QUESTIONS.md
