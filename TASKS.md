@@ -27,7 +27,10 @@ Build order. Tick an item only after its tests pass and it is committed.
 - [x] 14. Due-date device reminders (native AlarmManager plugin, 9:00 AM default,
       settable time, per-type and per-record switches, reboot restore, tap-to-open)
 - [ ] 15. On-device check of the reminders (permission prompt, test notification,
-      tap opens the record, icon after install) - waiting for the phone to reconnect
+      tap opens the record) - waiting for an unlocked phone session. The new
+      launcher icon is verified on the device home screen
+      (`tests/screens/device-home.png`, `device-icon-zoom.png`): the whole mark
+      sits inside the circular mask with a clear margin.
 
 ## Release
 - [x] Debug APK -> release/Cashbook-debug.apk
