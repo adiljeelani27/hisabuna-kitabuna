@@ -98,3 +98,11 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     user cancels alarms until the app is opened again.
 23. **Backups now include debts** (with their settlement history). Old backups
     without a `debts` section still restore; debts are validated when present.
+24. **Sharing the APK**: `release/Cashbook.apk` is a release build signed with the
+    project keystore using the v2 + v3 signature schemes, not debuggable, and it
+    asks for no internet permission. Android still shows "Allow from this source"
+    the first time any APK is installed from Files/WhatsApp/Chrome, and Play
+    Protect may scan it - those are system protections for anything shared
+    outside the Play Store and cannot be removed from the APK. The keystore,
+    `keystore.properties` and `KEYSTORE_INFO.txt` are kept out of git so nobody
+    else can sign a fake update.

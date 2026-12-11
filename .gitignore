@@ -8,3 +8,4 @@ release/*.keystore
 release/*.apk
 tests/out/
 *.log
+release/KEYSTORE_INFO.txt
