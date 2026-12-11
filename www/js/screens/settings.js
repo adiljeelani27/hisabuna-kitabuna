@@ -31,20 +31,17 @@ export async function renderSettings(root, state) {
     <ul class="list">
       <li class="list-row">
         <div class="grow">
-          <div class="list-title">Cashbook name</div>
-          <div class="list-sub">${esc(state.appName)} · used in the header and on reports</div>
+          <div class="list-title">Cashbook</div>
         </div>
         <button class="btn btn-ghost" style="height:40px;padding:0 16px" id="name-cashbook">Change</button>
       </li>
       <li class="list-row">
         <div class="grow">
-          <div class="list-title">Liabilities &amp; Receivables name</div>
-          <div class="list-sub">${esc(state.debtsName)} · used in the header and drawer</div>
+          <div class="list-title">Liabilities &amp; Receivables</div>
         </div>
         <button class="btn btn-ghost" style="height:40px;padding:0 16px" id="name-debts">Change</button>
       </li>
     </ul>
-    <p class="list-sub" style="margin:8px 0 0">These names label their sections only. The app name always stays ${esc(APP_NAME)}.</p>
 
     <div class="caps-sm" style="margin:26px 0 8px">Theme</div>
     <div class="chips" id="theme-chips">
