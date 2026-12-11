@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification status icon: white ledger with a bar chart, sized for the
+     status bar (24dp, single colour, transparent background). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.9"
+        android:pathData="M5.2,3.2h13.6a2,2 0 0 1 2,2v13.6a2,2 0 0 1 -2,2H5.2a2,2 0 0 1 -2,-2V5.2a2,2 0 0 1 2,-2z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M6.6,6.4h10.8v2.4H6.6z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M7.2,15.2h1.7v3.2H7.2zM10.6,12.6h1.7v5.8h-1.7zM14,10.1h1.7v8.3H14z" />
+</vector>

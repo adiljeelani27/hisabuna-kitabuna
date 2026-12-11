@@ -49,7 +49,7 @@ public class ReminderReceiver extends BroadcastReceiver {
         PendingIntent contentIntent = PendingIntent.getActivity(context, notificationId, open, flags);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, ReminderScheduler.CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_hk)
+                .setSmallIcon(R.drawable.ic_stat_cashbook)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
