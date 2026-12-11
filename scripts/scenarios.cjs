@@ -829,10 +829,8 @@ const scenarios = {
         const links = [...document.querySelectorAll('#drawer .drawer-link')].map(b => b.innerText.trim());
         const cashbook = document.querySelector('#drawer-cashbook').innerText.trim();
         const debts = document.querySelector('#drawer-debts').innerText.trim();
+        const defaultClosed = document.querySelector('#drawer-ledgers').hidden;
 
-        document.querySelector('#drawer-dashboard').click();
-        await wait(150);
-        const collapsed = document.querySelector('#drawer-ledgers').hidden;
         document.querySelector('#drawer-dashboard').click();
         await wait(150);
         const expanded = !document.querySelector('#drawer-ledgers').hidden;
@@ -844,6 +842,9 @@ const scenarios = {
 
         document.querySelector('#btn-menu').click();
         await wait(150);
+        const resetClosed = document.querySelector('#drawer-ledgers').hidden;
+        document.querySelector('#drawer-dashboard').click();
+        await wait(120);
         document.querySelector('#drawer-debts').click();
         await wait(350);
         const debtsScreen = !document.querySelector('#screen-debts').hidden;
@@ -881,7 +882,7 @@ const scenarios = {
         document.querySelector('[data-nav="categories"]').click();
         await wait(350);
         return {
-          links, cashbook, debts, collapsed, expanded, cashbookScreen, drawerClosed, debtsScreen,
+          links, cashbook, debts, defaultClosed, expanded, cashbookScreen, drawerClosed, resetClosed, debtsScreen,
           sections, stored,
           incomeNames: sectionNames('income'),
           expenseNames: sectionNames('expense'),
@@ -892,13 +893,17 @@ const scenarios = {
       const shot = await send('Page.captureScreenshot', { format: 'png' });
       await evaluate("(async () => { document.querySelector('#btn-menu').click(); })()");
       await sleep(250);
-      const menuShot = await send('Page.captureScreenshot', { format: 'png' });
+      const closedShot = await send('Page.captureScreenshot', { format: 'png' });
+      await evaluate("(async () => { document.querySelector('#drawer-dashboard').click(); })()");
+      await sleep(250);
+      const openShot = await send('Page.captureScreenshot', { format: 'png' });
       await sleep(150);
       return {
         ...out,
         __files: [
           { name: 'screen-categories-split.png', base64: shot.data },
-          { name: 'screen-drawer.png', base64: menuShot.data },
+          { name: 'screen-drawer.png', base64: closedShot.data },
+          { name: 'screen-drawer-open.png', base64: openShot.data },
         ],
         __dir: 'screens',
       };

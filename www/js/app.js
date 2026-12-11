@@ -176,6 +176,13 @@ function showScreen(name) {
 
 function showDrawer(show) {
   $('#drawer').hidden = !show;
+  // The ledger group always starts closed; tapping Dashboard reveals it.
+  if (show) setLedgerGroup(false);
+}
+
+function setLedgerGroup(open) {
+  $('#drawer-dashboard').setAttribute('aria-expanded', String(open));
+  $('#drawer-ledgers').hidden = !open;
 }
 
 let locking = false;
@@ -232,8 +239,7 @@ async function boot() {
   // either one navigates. It never leaves the drawer unless a ledger is picked.
   $('#drawer-dashboard').addEventListener('click', () => {
     const open = $('#drawer-dashboard').getAttribute('aria-expanded') === 'true';
-    $('#drawer-dashboard').setAttribute('aria-expanded', String(!open));
-    $('#drawer-ledgers').hidden = open;
+    setLedgerGroup(!open);
   });
   $('#header-title').addEventListener('click', openSectionMenu);
   $('#header-title').addEventListener('keydown', (e) => {

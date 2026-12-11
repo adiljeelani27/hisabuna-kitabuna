@@ -129,9 +129,10 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     every record, partial ones included, and Completed isolates the settled ones.
 27. **Drawer order**: Dashboard first, then the two ledgers under it, then
     Accounts, Categories, Search & filter, Reports and Settings. The ledger links
-    always show the user's saved names. Tapping Dashboard opens or closes that
-    little group; picking a ledger opens it and closes the drawer. The header title
-    still switches between the same two ledgers, so both routes stay available.
+    always show the user's saved names, but stay hidden until Dashboard is tapped
+    (each time the drawer opens the group starts closed). Picking a ledger opens it
+    and closes the drawer. The header title still switches between the same two
+    ledgers, so both routes stay available.
 28. **Income vs expense categories**: every category belongs to one side. The
     Categories screen has separate Income and Expense sections, each with its own
     add box, and the transaction sheet only offers categories of the sheet's side;
