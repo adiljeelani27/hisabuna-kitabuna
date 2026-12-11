@@ -88,9 +88,9 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     transaction, so balances do not move until money actually does.
 20. **Settlement categories**: the first payment/receipt creates a normal category
     named "Debt Repayment" (payable, expense) or "Loan Recovery" (receivable, income)
-    and reuses it by name afterwards, so reports and exports can separate loan money
-    from business money. The categories can be renamed like any other; the next
-    settlement would then create the name again.
+    and reuses it by name on the same side afterwards, so reports and exports can
+    separate loan money from business money. The categories can be renamed like any
+    other; the next settlement would then create the name again.
 21. **Settled records stay**: reaching a zero remaining amount only changes the
     status (Paid / Received). History is never deleted. Deleting a record asks first
     and removes the account transactions its settlements created, so no orphan money
@@ -127,3 +127,17 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     "No due date". The summary amount is the sum of remaining amounts, not the
     original totals. There is no separate "Outstanding" filter: All already shows
     every record, partial ones included, and Completed isolates the settled ones.
+27. **Drawer order**: Dashboard first, then the two ledgers under it, then
+    Accounts, Categories, Search & filter, Reports and Settings. The ledger links
+    always show the user's saved names. Tapping Dashboard opens or closes that
+    little group; picking a ledger opens it and closes the drawer. The header title
+    still switches between the same two ledgers, so both routes stay available.
+28. **Income vs expense categories**: every category belongs to one side. The
+    Categories screen has separate Income and Expense sections, each with its own
+    add box, and the transaction sheet only offers categories of the sheet's side;
+    a new category created inside the sheet gets that side. Names may repeat across
+    the two sides. Existing installs and old backups have no side on their
+    categories, so it is inferred once from usage (a category used only by income
+    is income, otherwise expense) and from the name for unused ones (Salary,
+    Business, Income... become income). A category already used by both sides keeps
+    its old transactions; only new entries are limited to its side.

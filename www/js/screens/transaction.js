@@ -18,13 +18,22 @@ function emitChanged() {
 
 export async function openTransactionSheet({ type = 'expense', tx = null } = {}) {
   editing = tx;
-  let categories = await listCategories();
+  let allCategories = await listCategories();
+  const initialType = tx ? tx.type : type;
+  // Income picks from income sources only, expense from expense heads only.
+  let categories = allCategories.filter((c) => c.type === initialType);
+  // A transaction saved before categories had sides may point at the other
+  // side; keep it in the list while editing so nothing changes silently.
+  if (tx && !categories.some((c) => c.id === tx.categoryId)) {
+    const current = allCategories.find((c) => c.id === tx.categoryId);
+    if (current) categories = [current, ...categories];
+  }
   // keep every account that was ever used selectable (older data used the
   // four fixed names) plus the user's own list; Cash stays the default
   const accounts = withUsed(await listAccounts(), await getAll('transactions'));
   const isEdit = Boolean(tx);
   const state = {
-    type: tx ? tx.type : type,
+    type: initialType,
     categoryId: tx ? tx.categoryId : (categories[0]?.id ?? ''),
     account: tx ? tx.account : accounts[0],
     date: tx ? tx.date : todayStr(),
@@ -112,7 +121,8 @@ export async function openTransactionSheet({ type = 'expense', tx = null } = {})
       toast('Enter a category name');
       return;
     }
-    if (categories.some((c) => c.id !== renaming?.id && c.name.toLowerCase() === name.toLowerCase())) {
+    if (allCategories.some((c) => c.id !== renaming?.id && c.type === (renaming ? renaming.type : state.type)
+      && c.name.toLowerCase() === name.toLowerCase())) {
       toast('That category already exists');
       return;
     }
@@ -120,11 +130,13 @@ export async function openTransactionSheet({ type = 'expense', tx = null } = {})
     if (renaming) {
       const updated = { ...renaming, name };
       await put('categories', updated);
+      allCategories = allCategories.map((c) => (c.id === updated.id ? updated : c));
       categories = categories.map((c) => (c.id === updated.id ? updated : c));
       state.categoryId = updated.id;
     } else {
-      const created = { id: crypto.randomUUID(), name };
+      const created = { id: crypto.randomUUID(), name, type: state.type };
       await add('categories', created);
+      allCategories = [...allCategories, created];
       categories = [...categories, created].sort((a, b) => a.name.localeCompare(b.name));
       state.categoryId = created.id;
     }
@@ -233,7 +245,12 @@ export async function openTransactionSheet({ type = 'expense', tx = null } = {})
 
 // Quick category assign from the history row ("Add category" link).
 export async function openCategoryAssign(tx) {
-  const categories = await listCategories();
+  const all = await listCategories();
+  const categories = all.filter((c) => c.type === tx.type);
+  if (!categories.some((c) => c.id === tx.categoryId)) {
+    const current = all.find((c) => c.id === tx.categoryId);
+    if (current) categories.unshift(current);
+  }
   const node = el(`
     <div>
       <div class="sheet-handle"></div>

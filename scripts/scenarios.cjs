@@ -626,7 +626,7 @@ const scenarios = {
         // 11. the main dashboard never shows debts
         document.querySelector('#btn-menu').click();
         await wait(120);
-        document.querySelector('[data-nav="dashboard"]').click();
+        document.querySelector('#drawer-cashbook').click();
         await wait(350);
         out.dashboard = {
           hasCards: Boolean(document.querySelector('#screen-dashboard .debt-card')),
@@ -809,6 +809,197 @@ const scenarios = {
     },
   },
 
+  // Drawer order (Dashboard group with the saved ledger names, then Accounts,
+  // Categories, Search, Reports, Settings) and separate income/expense
+  // categories in both the Categories screen and the transaction sheet.
+  drawer: {
+    colorScheme: 'light',
+    async run({ evaluate, send, sleep }) {
+      const out = await evaluate(`(async () => {
+        const db = await import('./js/db.js');
+        const ui = await import('./js/ui.js');
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        await db.setSetting('appName', 'Ghar Kharcha');
+        await db.setSetting('debtsName', 'Udhaar');
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await wait(400);
+
+        document.querySelector('#btn-menu').click();
+        await wait(150);
+        const links = [...document.querySelectorAll('#drawer .drawer-link')].map(b => b.innerText.trim());
+        const cashbook = document.querySelector('#drawer-cashbook').innerText.trim();
+        const debts = document.querySelector('#drawer-debts').innerText.trim();
+
+        document.querySelector('#drawer-dashboard').click();
+        await wait(150);
+        const collapsed = document.querySelector('#drawer-ledgers').hidden;
+        document.querySelector('#drawer-dashboard').click();
+        await wait(150);
+        const expanded = !document.querySelector('#drawer-ledgers').hidden;
+
+        document.querySelector('#drawer-cashbook').click();
+        await wait(300);
+        const cashbookScreen = !document.querySelector('#screen-dashboard').hidden;
+        const drawerClosed = document.querySelector('#drawer').hidden;
+
+        document.querySelector('#btn-menu').click();
+        await wait(150);
+        document.querySelector('#drawer-debts').click();
+        await wait(350);
+        const debtsScreen = !document.querySelector('#screen-debts').hidden;
+
+        document.querySelector('#btn-menu').click();
+        await wait(150);
+        document.querySelector('[data-nav="categories"]').click();
+        await wait(350);
+        const sections = [...document.querySelectorAll('.cat-section')].map((s) => ({
+          type: s.dataset.type,
+          names: [...s.querySelectorAll('.list-title')].map(n => n.innerText.trim()),
+        }));
+
+        const incomeForm = document.querySelector('.cat-add[data-type="income"]');
+        incomeForm.querySelector('.cat-name').value = 'Freelance';
+        incomeForm.requestSubmit();
+        await wait(450);
+        const stored = (await db.listCategories()).find(c => c.name === 'Freelance');
+        const sectionNames = (type) => [...document.querySelectorAll('.cat-section[data-type="' + type + '"] .list-title')]
+          .map(n => n.innerText.trim());
+
+        document.querySelector('#btn-income').click();
+        await wait(350);
+        const incomeChips = [...document.querySelectorAll('#cat-chips .chip:not(.add)')].map(c => c.innerText.trim());
+        ui.closeSheet();
+        await wait(200);
+        document.querySelector('#btn-expense').click();
+        await wait(350);
+        const expenseChips = [...document.querySelectorAll('#cat-chips .chip:not(.add)')].map(c => c.innerText.trim());
+        ui.closeSheet();
+        await wait(150);
+
+        document.querySelector('#btn-menu').click();
+        await wait(150);
+        document.querySelector('[data-nav="categories"]').click();
+        await wait(350);
+        return {
+          links, cashbook, debts, collapsed, expanded, cashbookScreen, drawerClosed, debtsScreen,
+          sections, stored,
+          incomeNames: sectionNames('income'),
+          expenseNames: sectionNames('expense'),
+          incomeChips, expenseChips,
+        };
+      })()`);
+
+      const shot = await send('Page.captureScreenshot', { format: 'png' });
+      await evaluate("(async () => { document.querySelector('#btn-menu').click(); })()");
+      await sleep(250);
+      const menuShot = await send('Page.captureScreenshot', { format: 'png' });
+      await sleep(150);
+      return {
+        ...out,
+        __files: [
+          { name: 'screen-categories-split.png', base64: shot.data },
+          { name: 'screen-drawer.png', base64: menuShot.data },
+        ],
+        __dir: 'screens',
+      };
+    },
+  },
+
+  // Global search: one box finds cashbook entries and L&R records.
+  searchall: {
+    colorScheme: 'light',
+    async run({ evaluate, send, sleep }) {
+      return evaluate(`(async () => {
+        const db = await import('./js/db.js');
+        const store = await import('./js/debt-store.js');
+        const ui = await import('./js/ui.js');
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const pads = (n) => String(n).padStart(2, '0');
+        const d = new Date();
+        const day = (x) => x.getFullYear() + '-' + pads(x.getMonth() + 1) + '-' + pads(x.getDate());
+        const today = day(d);
+        const inDays = (n) => { const c = new Date(d); c.setDate(c.getDate() + n); return day(c); };
+        const cats = await db.listCategories();
+        const salary = cats.find(c => c.name === 'Salary');
+        const food = cats.find(c => c.name === 'Food & Dining');
+        await db.add('transactions', { id: 's-inc', type: 'income', amount: 12000, categoryId: salary.id, account: 'Cash', date: today, note: 'Ali loan return', createdAt: Date.now() });
+        await db.add('transactions', { id: 's-exp', type: 'expense', amount: 1500, categoryId: food.id, account: 'Cash', date: today, note: 'milk', createdAt: Date.now() + 1 });
+        await store.createDebt({ kind: 'payable', person: 'Ali', amount: 3000, date: today, dueDate: inDays(2), note: 'Bike', reminder: false });
+        await store.createDebt({ kind: 'receivable', person: 'Sana', amount: 2500, date: today, dueDate: '', note: 'Lunch', reminder: false });
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await wait(500);
+
+        const result = {};
+        const open = async () => { document.querySelector('#btn-search').click(); await wait(300); };
+        await open();
+        result.chips = [...document.querySelectorAll('#type-chips .chip')].map(c => c.innerText.trim());
+        result.all = {
+          count: document.querySelector('#result-count').innerText,
+          groups: [...document.querySelectorAll('.result-group-head')].map(n => n.innerText.replace(/\\s+/g, ' ').trim()),
+        };
+
+        // The dashboard history shares the tx-row class, so every lookup below
+        // stays inside the search results container.
+        const res = () => document.querySelector('#search-results');
+        const q = document.querySelector('#q');
+        q.value = 'ali';
+        q.dispatchEvent(new Event('input', { bubbles: true }));
+        await wait(200);
+        result.query = {
+          count: document.querySelector('#result-count').innerText,
+          groups: [...res().querySelectorAll('.result-group-head span:first-child')].map(n => n.innerText.trim()),
+          tx: [...res().querySelectorAll('.tx-row .tx-name')].map(n => n.innerText.trim()),
+          debts: [...res().querySelectorAll('.debt-row .debt-name')].map(n => n.innerText.replace(/\\s+/g, ' ').trim()),
+        };
+
+        q.value = '';
+        q.dispatchEvent(new Event('input', { bubbles: true }));
+        await wait(200);
+        document.querySelector('[data-type="payable"]').click();
+        await wait(250);
+        result.payable = {
+          count: document.querySelector('#result-count').innerText,
+          names: [...res().querySelectorAll('.debt-row .debt-name')].map(n => n.innerText.replace(/\\s+/g, ' ').trim()),
+          txRows: res().querySelectorAll('.tx-row').length,
+        };
+        document.querySelector('[data-type="receivable"]').click();
+        await wait(200);
+        result.receivable = {
+          count: document.querySelector('#result-count').innerText,
+          names: [...res().querySelectorAll('.debt-row .debt-name')].map(n => n.innerText.replace(/\\s+/g, ' ').trim()),
+        };
+
+        res().querySelector('.debt-row').click();
+        await wait(400);
+        result.debtOpened = document.querySelector('#sheet .sheet-title')?.innerText;
+        ui.closeSheet();
+        await wait(150);
+
+        await open();
+        document.querySelector('[data-type="income"]').click();
+        await wait(250);
+        result.income = {
+          count: document.querySelector('#result-count').innerText,
+          names: [...res().querySelectorAll('.tx-row .tx-name')].map(n => n.innerText.trim()),
+          debtRows: res().querySelectorAll('.debt-row').length,
+        };
+        result.icon = Boolean(document.querySelector('#btn-search svg circle'));
+        // Back to everything so the screenshot shows both result groups.
+        document.querySelector('[data-type="all"]').click();
+        await wait(300);
+        return result;
+      })()`);
+
+      const shot = await send('Page.captureScreenshot', { format: 'png' });
+      await sleep(150);
+      return {
+        ...out,
+        __files: [{ name: 'screen-search-all.png', base64: shot.data }],
+        __dir: 'screens',
+      };
+    },
+  },
+
   // Long press on a history row reveals a delete action; confirming removes
   // the transaction. Also checks that the sheet's Save and Cancel buttons match.
   hold: {
@@ -826,8 +1017,10 @@ const scenarios = {
         const today = new Date();
         const day = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
         const cats = await db.listCategories();
-        await db.add('transactions', { id: 't-income', type: 'income', amount: 5000, categoryId: cats[0].id, account: 'Cash', date: day, createdAt: Date.now() });
-        await db.add('transactions', { id: 't-expense', type: 'expense', amount: 1200, categoryId: cats[0].id, account: 'Cash', date: day, createdAt: Date.now() + 1 });
+        const incomeCat = cats.find((c) => c.type === 'income');
+        const expenseCat = cats.find((c) => c.type === 'expense');
+        await db.add('transactions', { id: 't-income', type: 'income', amount: 5000, categoryId: incomeCat.id, account: 'Cash', date: day, createdAt: Date.now() });
+        await db.add('transactions', { id: 't-expense', type: 'expense', amount: 1200, categoryId: expenseCat.id, account: 'Cash', date: day, createdAt: Date.now() + 1 });
         document.dispatchEvent(new Event('cashbook:data-changed'));
         await wait(500);
       })()`);
@@ -967,7 +1160,7 @@ const scenarios = {
       await evaluate(`(async () => {
         document.querySelector('#btn-menu').click();
         await new Promise(r => setTimeout(r, 80));
-        document.querySelector('[data-nav="dashboard"]').click();
+        document.querySelector('#drawer-cashbook').click();
         await new Promise(r => setTimeout(r, 200));
       })()`);
 

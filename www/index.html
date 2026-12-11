@@ -21,7 +21,7 @@
         <svg class="header-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
       </div>
       <button class="icon-btn" id="btn-search" aria-label="Search and filter">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       </button>
     </header>
 
@@ -42,13 +42,19 @@
   <div class="drawer" id="drawer" hidden>
     <div class="drawer-panel">
       <div class="brand" id="drawer-brand">Hisabuna Kitabuna</div>
-      <button class="drawer-link" data-nav="dashboard">Dashboard</button>
-      <button class="drawer-link" data-nav="reports">Reports</button>
-      <button class="drawer-link" data-nav="categories">Categories</button>
+      <button class="drawer-link drawer-group" id="drawer-dashboard" aria-expanded="true" aria-controls="drawer-ledgers">
+        <span class="grow">Dashboard</span>
+        <svg class="drawer-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="drawer-sub" id="drawer-ledgers">
+        <button class="drawer-link drawer-sub-link" data-nav="dashboard" id="drawer-cashbook">Cashbook</button>
+        <button class="drawer-link drawer-sub-link" data-nav="debts" id="drawer-debts">Liabilities &amp; Receivables</button>
+      </div>
       <button class="drawer-link" data-accounts="1">Accounts</button>
-      <button class="drawer-link" data-nav="debts" id="drawer-debts">Liabilities &amp; Receivables</button>
-      <button class="drawer-link" data-nav="settings">Settings</button>
+      <button class="drawer-link" data-nav="categories">Categories</button>
       <button class="drawer-link" data-nav="search">Search &amp; filter</button>
+      <button class="drawer-link" data-nav="reports">Reports</button>
+      <button class="drawer-link" data-nav="settings">Settings</button>
     </div>
   </div>
 

@@ -5,9 +5,24 @@ const DB_NAME = 'cashbook';
 const DB_VERSION = 2;
 
 export const DEFAULT_CATEGORIES = [
-  'Salary', 'Groceries', 'Food & Dining', 'Utilities', 'Transport',
-  'Shopping', 'Health', 'Rent', 'Other',
+  { name: 'Salary', type: 'income' },
+  { name: 'Business', type: 'income' },
+  { name: 'Other Income', type: 'income' },
+  { name: 'Groceries', type: 'expense' },
+  { name: 'Food & Dining', type: 'expense' },
+  { name: 'Utilities', type: 'expense' },
+  { name: 'Transport', type: 'expense' },
+  { name: 'Shopping', type: 'expense' },
+  { name: 'Health', type: 'expense' },
+  { name: 'Rent', type: 'expense' },
+  { name: 'Other', type: 'expense' },
 ];
+
+// Category sides are separate: an income source can never be picked on an
+// expense (and the other way round).
+export function categoryTypeOf(row) {
+  return row && (row.type === 'income' || row.type === 'expense') ? row.type : null;
+}
 
 let dbPromise = null;
 
@@ -62,10 +77,14 @@ export function getAll(storeName) {
 }
 
 // Categories always come back sorted by name so their order is stable
-// (IndexedDB returns rows by primary key, which is a random UUID).
+// (IndexedDB returns rows by primary key, which is a random UUID). A row from
+// an older install without a side is treated as an expense; migration below
+// persists the proper side on the next launch.
 export async function listCategories() {
   const rows = await getAll('categories');
-  return rows.sort((a, b) => a.name.localeCompare(b.name));
+  return rows
+    .map((row) => ({ ...row, type: categoryTypeOf(row) || 'expense' }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function get(storeName, key) {
@@ -132,9 +151,28 @@ export function setSetting(key, value) {
 export async function seedDefaults() {
   const cats = await getAll('categories');
   if (cats.length === 0) {
-    for (const name of DEFAULT_CATEGORIES) {
-      await add('categories', { id: crypto.randomUUID(), name });
+    for (const { name, type } of DEFAULT_CATEGORIES) {
+      await add('categories', { id: crypto.randomUUID(), name, type });
     }
+  }
+}
+
+// Older installs (and old backups) have categories without a side. Infer it
+// from how each one was actually used, then fall back to the name.
+const INCOME_HINT = /(salary|income|business|bonus|profit|interest|loan recovery)/i;
+
+export async function migrateCategories() {
+  const cats = await getAll('categories');
+  const missing = cats.filter((c) => !categoryTypeOf(c));
+  if (missing.length === 0) return;
+  const txs = await getAll('transactions');
+  for (const cat of missing) {
+    const used = txs.filter((t) => t.categoryId === cat.id);
+    const income = used.filter((t) => t.type === 'income').length;
+    const type = used.length
+      ? (income > used.length / 2 ? 'income' : 'expense')
+      : (INCOME_HINT.test(cat.name) ? 'income' : 'expense');
+    await put('categories', { ...cat, type });
   }
 }
 
@@ -143,4 +181,5 @@ export async function init() {
     try { await navigator.storage.persist(); } catch { /* not critical */ }
   }
   await seedDefaults();
+  await migrateCategories();
 }

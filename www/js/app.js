@@ -54,6 +54,7 @@ function applyBrand() {
   // long names shrink so they never collide with the two header icons
   title.style.fontSize = name.length > 20 ? '17px' : name.length > 14 ? '22px' : name.length > 10 ? '26px' : '';
   $('#drawer-brand').textContent = APP_NAME;
+  $('#drawer-cashbook').textContent = state.appName || DEFAULT_CASHBOOK_NAME;
   $('#drawer-debts').textContent = state.debtsName;
   document.title = APP_NAME;
 }
@@ -227,6 +228,13 @@ async function boot() {
     .catch(() => {});
 
   $('#btn-menu').addEventListener('click', () => showDrawer(true));
+  // Dashboard is a group: tapping it shows the two ledgers (saved names), and
+  // either one navigates. It never leaves the drawer unless a ledger is picked.
+  $('#drawer-dashboard').addEventListener('click', () => {
+    const open = $('#drawer-dashboard').getAttribute('aria-expanded') === 'true';
+    $('#drawer-dashboard').setAttribute('aria-expanded', String(!open));
+    $('#drawer-ledgers').hidden = open;
+  });
   $('#header-title').addEventListener('click', openSectionMenu);
   $('#header-title').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {

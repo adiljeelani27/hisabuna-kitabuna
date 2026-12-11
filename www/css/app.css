@@ -475,6 +475,17 @@ a { color: inherit; }
 .page-title { font-size: 30px; font-weight: 700; margin: 22px 0 4px; }
 .page-sub { color: var(--ink-soft); margin: 0 0 18px; font-size: 15px; }
 
+/* ---------- categories ---------- */
+
+.cat-section { margin-top: 26px; }
+.cat-head { border-bottom: 2px solid var(--ink); padding-bottom: 8px; }
+.section-title { font-size: 20px; font-weight: 700; margin: 0; }
+.cat-note { color: var(--ink-soft); font-size: 14px; margin: 8px 0 12px; }
+.cat-add { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.cat-add .cat-name { flex: 1; min-width: 0; width: auto; }
+.cat-add .btn { height: 50px; padding: 0 18px; flex: none; }
+.cat-empty { padding: 28px 12px; }
+
 /* ---------- reports ---------- */
 
 .chart { display: flex; align-items: flex-end; gap: 10px; height: 180px; padding: 10px 0 0; }
@@ -590,6 +601,13 @@ a { color: inherit; }
   text-align: left;
   width: 100%;
 }
+.drawer-link .grow { flex: 1; }
+.drawer-caret { width: 18px; height: 18px; flex: none; transition: transform 0.15s ease; }
+.drawer-group[aria-expanded="false"] .drawer-caret { transform: rotate(-90deg); }
+.drawer-sub { margin-left: 6px; padding-left: 12px; border-left: 2px solid var(--line-soft); }
+.drawer-sub[hidden] { display: none; }
+.drawer-sub-link { padding-top: 12px; padding-bottom: 12px; font-size: 17px; color: var(--ink-soft); }
+.drawer-sub-link:hover, .drawer-sub-link:focus-visible { color: var(--ink); }
 
 /* ---------- utilities ---------- */
 
@@ -740,6 +758,21 @@ input.debt-search:focus { border-color: var(--focus); outline: none; }
 .debt-money .of { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
 .debt-money .of.payable { color: var(--red); }
 .debt-money .of.receivable { color: var(--green); }
+
+/* Search & filter results are grouped by ledger, so the same row styles work
+   for both lists. The previous list ends with a hairline, so the head only
+   needs space, not a second rule. */
+.result-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.result-group-head:first-child { margin-top: 8px; }
 
 .status {
   display: inline-block;

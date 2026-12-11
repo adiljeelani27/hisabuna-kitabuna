@@ -1,7 +1,7 @@
 // Backup and restore. The backup is a plain JSON file with everything except
 // the PIN (a restored phone should not inherit a lock the user may not know).
 
-import { getAll, replaceAll } from './db.js';
+import { getAll, replaceAll, migrateCategories } from './db.js';
 import { saveFile } from './export/save.js';
 import { toast } from './ui.js';
 
@@ -46,6 +46,11 @@ export function validateBackup(payload) {
   }
   for (const c of d.categories) {
     if (typeof c.id !== 'string' || typeof c.name !== 'string') throw new Error('Backup has an invalid category');
+    // Side is optional so backups made before income/expense categories split
+    // still restore; it is inferred from their transactions afterwards.
+    if (c.type !== undefined && !['income', 'expense'].includes(c.type)) {
+      throw new Error('Backup has an invalid category side');
+    }
   }
   for (const s of d.settings) {
     if (typeof s.key !== 'string') throw new Error('Backup has an invalid setting');
@@ -78,6 +83,9 @@ export async function restoreBackupFile(file) {
   }
   const data = validateBackup(payload);
   await replaceAll(data);
+  // Old backups have categories without a side; give them one before the
+  // screen reads them.
+  await migrateCategories();
   return {
     transactions: data.transactions.length,
     categories: data.categories.length,

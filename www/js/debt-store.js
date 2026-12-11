@@ -60,13 +60,16 @@ export async function updateDebt(id, patch) {
 }
 
 // The two categories that keep loan money identifiable in reports.
-// They are ordinary categories, created once and then reused by name.
+// They are ordinary categories, created once and then reused by name on the
+// correct side (settlements are expense/income transactions).
 export async function ensureDebtCategory(kind) {
   const name = categoryFor(kind);
+  const type = txTypeFor(kind);
   const categories = await listCategories();
-  const found = categories.find((c) => c.name.trim().toLowerCase() === name.toLowerCase());
+  const found = categories.find((c) => c.type === type
+    && c.name.trim().toLowerCase() === name.toLowerCase());
   if (found) return found;
-  const created = { id: crypto.randomUUID(), name };
+  const created = { id: crypto.randomUUID(), name, type };
   await add('categories', created);
   return created;
 }
