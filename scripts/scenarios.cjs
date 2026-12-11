@@ -467,8 +467,8 @@ const scenarios = {
         const yest = new Date(now); yest.setDate(yest.getDate() - 1);
         const yesterday = day(yest);
 
-        const addDebt = async (name, amount, due, note) => {
-          document.querySelector('#debt-add').click();
+        const addDebt = async (kind, name, amount, due, note) => {
+          document.querySelector(kind === 'receivable' ? '#debt-add-receivable' : '#debt-add-payable').click();
           await wait(280);
           document.querySelector('#debt-person').value = name;
           document.querySelector('#debt-amount').value = String(amount);
@@ -497,7 +497,7 @@ const scenarios = {
         out.summary0 = [...document.querySelectorAll('.debt-card .amount')].map(n => n.innerText.trim());
 
         // 1. payable: creating it must NOT touch accounts or transactions
-        await addDebt('Ahmed', 5000, today, 'Furniture');
+        await addDebt('payable', 'Ahmed', 5000, today, 'Furniture');
         out.payableDetail0 = detail();
         out.txAfterCreate = (await db.getAll('transactions')).length;
         out.cashAfterCreate = calc.byAccount(await db.getAll('transactions'), ['Cash']).Cash;
@@ -506,7 +506,7 @@ const scenarios = {
         // 2. receivable, already overdue
         [...document.querySelectorAll('[data-kind="receivable"]')][0].click();
         await wait(250);
-        await addDebt('Ali', 3000, yesterday, 'Bike repair');
+        await addDebt('receivable', 'Ali', 3000, yesterday, 'Bike repair');
         out.receivableDetail0 = detail();
         close();
 
@@ -694,9 +694,9 @@ const scenarios = {
     },
   },
 
-  // Due-day chips: three days or less turns the chip red, further out stays
-  // outlined, no due date keeps the plain text. Also pins down what the
-  // "Outstanding" filter includes (remaining > 0, so settled rows drop out).
+  // Due-day chips and the combined All list: three days or less turns the chip
+  // red, further out stays outlined, no due date keeps the plain text. The All
+  // tab mixes both sides, while the side tabs still show one ledger.
   duechips: {
     colorScheme: 'light',
     async run({ evaluate, send, sleep }) {
@@ -707,16 +707,17 @@ const scenarios = {
         const day = (d) => d.getFullYear() + '-' + pads(d.getMonth() + 1) + '-' + pads(d.getDate());
         const now = new Date();
         const inDays = (n) => { const d = new Date(now); d.setDate(d.getDate() + n); return day(d); };
-        const add = (person, amount, due) => store.createDebt({
-          kind: 'payable', person, amount, date: day(now), dueDate: due, note: '', reminder: false,
+        const add = (kind, person, amount, due) => store.createDebt({
+          kind, person, amount, date: day(now), dueDate: due, note: '', reminder: false,
         });
 
-        await add('Anas', 700, inDays(2));
-        await add('Lala', 1000, inDays(3));
-        await add('Farishta', 5000, inDays(9));
-        await add('Khurshaid', 1600, '');
-        await add('Hussain Ullah', 2000, '');
-        await add('Khalil', 4000, '');
+        await add('payable', 'Anas', 700, inDays(2));
+        await add('payable', 'Lala', 1000, inDays(3));
+        await add('payable', 'Farishta', 5000, inDays(9));
+        await add('payable', 'Khurshaid', 1600, '');
+        await add('payable', 'Hussain Ullah', 2000, '');
+        await add('payable', 'Khalil', 4000, '');
+        await add('receivable', 'Sana', 2500, inDays(1));
         document.dispatchEvent(new Event('cashbook:data-changed'));
         await wait(400);
 
@@ -734,19 +735,44 @@ const scenarios = {
             sub: c.querySelector('.sub').innerText.trim(),
           };
         };
-        return {
+        const rowsNow = () => [...document.querySelectorAll('.debt-row')].map((r) => {
+          const chip = r.querySelector('.due-chip');
+          return {
+            name: r.querySelector('.debt-name').innerText.replace(/\\s+/g, ' ').trim(),
+            due: r.querySelector('.debt-due-text').innerText.trim(),
+            chip: chip ? chip.innerText.trim() : null,
+            soon: chip ? chip.classList.contains('soon') : false,
+            chipBg: chip ? getComputedStyle(chip).backgroundColor : null,
+            moneyLabel: r.querySelector('.debt-money .of').innerText.trim(),
+          };
+        });
+        const tabs = () => [...document.querySelectorAll('.debt-tabs .tab')].map(t => t.innerText.trim());
+
+        const result = {
           cards: { payable: cardOf('payable'), receivable: cardOf('receivable') },
-          rows: [...document.querySelectorAll('.debt-row')].map((r) => {
-            const chip = r.querySelector('.due-chip');
-            return {
-              name: r.querySelector('.debt-name').innerText.replace(/\\s+/g, ' ').trim(),
-              due: r.querySelector('.debt-due-text').innerText.trim(),
-              chip: chip ? chip.innerText.trim() : null,
-              soon: chip ? chip.classList.contains('soon') : false,
-              chipBg: chip ? getComputedStyle(chip).backgroundColor : null,
-            };
-          }),
+          addButtons: {
+            payable: Boolean(document.querySelector('#debt-add-payable')),
+            receivable: Boolean(document.querySelector('#debt-add-receivable')),
+          },
+          tabs: tabs(),
+          allRows: rowsNow(),
         };
+
+        document.querySelector('[data-kind="payable"]').click();
+        await wait(250);
+        result.payableTab = { tabs: tabs(), count: document.querySelectorAll('.debt-row').length };
+
+        document.querySelector('[data-kind="receivable"]').click();
+        await wait(250);
+        result.receivableTab = {
+          tabs: tabs(),
+          names: [...document.querySelectorAll('.debt-row .debt-name')]
+            .map(n => n.innerText.replace(/\\s+/g, ' ').trim()),
+        };
+
+        document.querySelector('[data-kind="all"]').click();
+        await wait(250);
+        return result;
       })()`);
 
       const shot = await send('Page.captureScreenshot', { format: 'png' });
@@ -762,17 +788,17 @@ const scenarios = {
         await store.recordSettlement(anas.id, { amount: anas.amount, account: 'Cash', date: today });
         document.dispatchEvent(new Event('cashbook:data-changed'));
         await wait(350);
-        const count = () => [...document.querySelectorAll('.debt-row')].length;
-        const names = () => [...document.querySelectorAll('.debt-row .debt-name')]
-          .map(n => n.innerText.replace(/\\s+/g, ' ').trim());
+        const count = () => document.querySelectorAll('.debt-row').length;
+        const tabs = () => [...document.querySelectorAll('.debt-tabs .tab')].map(t => t.innerText.trim());
         const all = count();
-        document.querySelector('[data-filter="outstanding"]').click();
-        await wait(250);
-        const outstanding = names();
+        const tabsAfter = tabs();
+        const settledLabel = [...document.querySelectorAll('.debt-row')]
+          .find(r => r.innerText.includes('Anas'))?.querySelector('.debt-money .of').innerText.trim();
         document.querySelector('[data-filter="settled"]').click();
         await wait(250);
-        const completed = names();
-        return { all, outstanding, completed };
+        const completed = [...document.querySelectorAll('.debt-row .debt-name')]
+          .map(n => n.innerText.replace(/\\s+/g, ' ').trim());
+        return { all, tabsAfter, settledLabel, completed };
       })()`);
 
       return {

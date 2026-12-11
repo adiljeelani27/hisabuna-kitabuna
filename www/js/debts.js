@@ -132,16 +132,16 @@ export function dueLabel(record, today = todayStr()) {
   return `${late} day${late === 1 ? '' : 's'} overdue`;
 }
 
-const FILTERS = ['all', 'outstanding', 'partial', 'settled', 'due-today', 'overdue'];
+const FILTERS = ['all', 'partial', 'settled', 'due-today', 'overdue'];
 
-// Filter one side of the ledger. `status` is one of FILTERS.
+// Filter one side of the ledger (or both when kind is 'all'). `status` is one
+// of FILTERS.
 export function filterDebts(records, { kind, status = 'all', query = '', today = todayStr() } = {}) {
   const needle = String(query).trim().toLowerCase();
   return records.filter((record) => {
-    if (kind && record.kind !== kind) return false;
+    if (kind && kind !== 'all' && record.kind !== kind) return false;
     if (needle && !`${record.person} ${record.note || ''}`.toLowerCase().includes(needle)) return false;
     const info = debtInfo(record);
-    if (status === 'outstanding') return info.remaining > 0;
     if (status === 'partial') return info.status === 'partial';
     if (status === 'settled') return info.status === 'settled';
     if (status === 'due-today') return isDueToday(record, today);

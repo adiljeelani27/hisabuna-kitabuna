@@ -84,7 +84,7 @@ test('settled records are never overdue or due today', () => {
   assert.equal(isDueToday(settled, '2026-12-11'), false);
 });
 
-test('filters: outstanding, partial, completed, due today, overdue', () => {
+test('filters: partial, completed, due today, overdue, and both sides', () => {
   const today = '2026-12-11';
   const records = [
     record({ id: 'open', person: 'Ali' }),
@@ -96,12 +96,15 @@ test('filters: outstanding, partial, completed, due today, overdue', () => {
   ];
   const ids = (status) => filterDebts(records, { kind: 'payable', status, today }).map((r) => r.id);
   assert.deepEqual(ids('all').sort(), ['done', 'late', 'open', 'part', 'today']);
-  assert.deepEqual(ids('outstanding').sort(), ['late', 'open', 'part', 'today']);
   assert.deepEqual(ids('partial'), ['part']);
   assert.deepEqual(ids('settled'), ['done']);
   assert.deepEqual(ids('due-today'), ['today']);
   assert.deepEqual(ids('overdue'), ['late']);
   assert.deepEqual(filterDebts(records, { kind: 'receivable', status: 'all', today }).map((r) => r.id), ['other']);
+  assert.deepEqual(
+    filterDebts(records, { kind: 'all', status: 'all', today }).map((r) => r.id).sort(),
+    ['done', 'late', 'open', 'other', 'part', 'today'],
+  );
 });
 
 test('search matches the person name, case-insensitively', () => {

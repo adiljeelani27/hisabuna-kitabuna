@@ -17,7 +17,6 @@ import { getReminderSettings } from '../reminders.js';
 
 const FILTERS = [
   ['all', 'All'],
-  ['outstanding', 'Outstanding'],
   ['partial', 'Partial'],
   ['settled', 'Completed'],
   ['due-today', 'Due today'],
@@ -65,12 +64,12 @@ function dueState(record, info, today) {
 }
 
 export function renderDebts(root, state) {
-  const ui = state.debtsUi || (state.debtsUi = { kind: 'payable', status: 'all', query: '', searchOpen: false });
-  if (ui.kind !== 'receivable') ui.kind = 'payable';
+  const ui = state.debtsUi || (state.debtsUi = { kind: 'all', status: 'all', query: '', searchOpen: false });
+  if (!['all', 'payable', 'receivable'].includes(ui.kind)) ui.kind = 'all';
   const today = todayStr();
   const records = state.debts || [];
   const summary = summarizeDebts(records);
-  const meta = KIND_META[ui.kind];
+  const sideLabel = ui.kind === 'all' ? 'records' : KIND_META[ui.kind].plural.toLowerCase();
   const rows = sortDebts(filterDebts(records, { kind: ui.kind, status: ui.status, query: ui.query, today }));
 
   const card = (kind) => {
@@ -94,15 +93,17 @@ export function renderDebts(root, state) {
     </div>
 
     <nav class="tabs debt-tabs" aria-label="Ledger side">
-      ${['payable', 'receivable'].map((kind) => {
-        const s = summary[kind];
-        return `<button class="tab ${ui.kind === kind ? 'active' : ''}" data-kind="${kind}">${KIND_META[kind].plural}${s.openCount ? ` (${s.openCount})` : ''}</button>`;
-      }).join('')}
+      ${[
+        ['all', 'All', summary.payable.openCount + summary.receivable.openCount],
+        ['payable', KIND_META.payable.plural, summary.payable.openCount],
+        ['receivable', KIND_META.receivable.plural, summary.receivable.openCount],
+      ].map(([kind, label, count]) =>
+        `<button class="tab ${ui.kind === kind ? 'active' : ''}" data-kind="${kind}">${label}${count ? ` (${count})` : ''}</button>`).join('')}
     </nav>
 
     <div class="debt-toolbar">
       <button type="button" class="icon-btn debt-search-toggle" id="debt-search-toggle"
-        aria-label="Search ${esc(meta.plural.toLowerCase())}" aria-expanded="${ui.searchOpen || ui.query ? 'true' : 'false'}">
+        aria-label="Search ${esc(sideLabel)}" aria-expanded="${ui.searchOpen || ui.query ? 'true' : 'false'}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
       </button>
       <div class="debt-filter-scroll">
@@ -115,7 +116,7 @@ export function renderDebts(root, state) {
 
     ${ui.searchOpen || ui.query ? `
     <div class="debt-search-row">
-      <input type="search" id="debt-search" class="debt-search" placeholder="Search ${esc(meta.plural.toLowerCase())} by name" value="${esc(ui.query)}" autocomplete="off">
+      <input type="search" id="debt-search" class="debt-search" placeholder="Search ${esc(sideLabel)} by name" value="${esc(ui.query)}" autocomplete="off">
       <button type="button" class="icon-btn debt-search-close" id="debt-search-close" aria-label="Close search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
@@ -125,7 +126,7 @@ export function renderDebts(root, state) {
       ? `<div class="empty-state"><strong>Nothing here</strong>${
           ui.query || ui.status !== 'all'
             ? 'No record matches this filter.'
-            : `Add a ${ui.kind} to start tracking.`}</div>`
+            : `Add a ${ui.kind === 'all' ? 'payable or receivable' : ui.kind} to start tracking.`}</div>`
       : `<ul class="debt-list">
           ${rows.map((record) => {
             const info = debtInfo(record);
@@ -133,6 +134,9 @@ export function renderDebts(root, state) {
             const sub = info.paid > 0 && info.remaining > 0
               ? `Rs ${formatNumber(info.paid)} paid · ${due.text}`
               : due.text;
+            const moneyLabel = info.remaining === 0
+              ? 'settled'
+              : ui.kind === 'all' ? (record.kind === 'payable' ? 'payable' : 'receivable') : 'remaining';
             return `
               <li class="debt-row" data-debt-id="${esc(record.id)}">
                 <div class="debt-main">
@@ -141,16 +145,15 @@ export function renderDebts(root, state) {
                 </div>
                 <div class="debt-money">
                   <div class="rem ${info.remaining === 0 ? 'settled' : ''}">Rs ${esc(formatNumber(info.remaining === 0 ? info.amount : info.remaining))}</div>
-                  <div class="of">${info.remaining === 0 ? 'settled' : 'remaining'}</div>
+                  <div class="of ${info.remaining === 0 ? '' : ui.kind === 'all' ? record.kind : ''}">${moneyLabel}</div>
                 </div>
               </li>`;
           }).join('')}
         </ul>`}
 
     <div class="action-bar debt-add-bar">
-      <button class="btn ${ui.kind === 'payable' ? 'btn-expense' : 'btn-income'} btn-block" id="debt-add">
-        + Add ${ui.kind === 'payable' ? 'payable' : 'receivable'}
-      </button>
+      <button class="btn btn-expense" id="debt-add-payable">- Payable</button>
+      <button class="btn btn-income" id="debt-add-receivable">+ Receivable</button>
     </div>
   `;
 
@@ -209,7 +212,8 @@ export function renderDebts(root, state) {
   filterScroll?.addEventListener('scroll', updateFilterFade, { passive: true });
   updateFilterFade();
 
-  root.querySelector('#debt-add').addEventListener('click', () => openDebtForm({ kind: ui.kind, state }));
+  root.querySelector('#debt-add-payable').addEventListener('click', () => openDebtForm({ kind: 'payable', state }));
+  root.querySelector('#debt-add-receivable').addEventListener('click', () => openDebtForm({ kind: 'receivable', state }));
 
   root.querySelectorAll('[data-debt-id]').forEach((row) => {
     row.addEventListener('click', () => openDebtDetail(row.dataset.debtId, state));

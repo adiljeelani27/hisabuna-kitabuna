@@ -689,7 +689,6 @@ input.debt-search:focus { border-color: var(--focus); outline: none; }
   padding: 4px 0;
 }
 .debt-filter .chip { flex: none; white-space: nowrap; padding: 7px 13px; font-size: 13px; }
-.debt-add-bar { grid-template-columns: 1fr; }
 
 .debt-list { list-style: none; margin: 0; padding: 0; }
 .debt-row {
@@ -739,6 +738,8 @@ input.debt-search:focus { border-color: var(--focus); outline: none; }
 .debt-money .rem { font-size: 19px; font-weight: 600; }
 .debt-money .rem.settled { color: var(--green); }
 .debt-money .of { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.debt-money .of.payable { color: var(--red); }
+.debt-money .of.receivable { color: var(--green); }
 
 .status {
   display: inline-block;
