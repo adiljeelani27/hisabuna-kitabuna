@@ -52,7 +52,6 @@ function applyBrand() {
   // long names shrink so they never collide with the two header icons
   title.style.fontSize = state.appName.length > 14 ? '22px' : state.appName.length > 10 ? '26px' : '';
   $('#drawer-brand').textContent = state.appName;
-  $('#lock-title').textContent = state.appName;
   document.title = state.appName;
 }
 

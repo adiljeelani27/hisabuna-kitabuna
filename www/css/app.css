@@ -442,20 +442,21 @@ a { color: inherit; }
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: var(--bg);
+  background: var(--lock-bg);
+  color: var(--lock-ink);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  gap: 14px;
-  padding: calc(env(safe-area-inset-top) + 12vh) 24px calc(env(safe-area-inset-bottom) + 5vh);
+  gap: 0;
+  padding: calc(env(safe-area-inset-top) + 10vh) 24px calc(env(safe-area-inset-bottom) + 5vh);
 }
 .lock[hidden] { display: none; }
-.lock-title { font-size: clamp(24px, 6.5vw, 30px); font-weight: 700; letter-spacing: 0.04em; text-align: center; }
-.lock-sub { color: var(--ink-soft); font-size: 15px; }
-.pin-dots { display: flex; gap: 16px; margin: 12px 0 4px; }
-.pin-dot { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--ink); }
-.pin-dot.filled { background: var(--ink); }
+.lock-brand { display: block; width: min(58vw, 300px); height: auto; }
+.lock-sub { margin-top: 34px; color: var(--lock-ink-soft); font-size: 15px; }
+.pin-dots { display: flex; gap: 16px; margin: 16px 0 4px; }
+.pin-dot { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--lock-ink); }
+.pin-dot.filled { background: var(--lock-ink); }
 .keypad {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -471,10 +472,11 @@ a { color: inherit; }
   font-weight: 500;
   display: grid;
   place-items: center;
+  color: var(--lock-ink);
 }
-.key:active { background: var(--surface-2); }
+.key:active { background: var(--lock-key-active); }
 .key.plain { font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; }
-.lock-error { color: var(--red); font-size: 14px; min-height: 18px; }
+.lock-error { color: var(--lock-error); font-size: 14px; min-height: 18px; }
 
 /* ---------- toast ---------- */
 

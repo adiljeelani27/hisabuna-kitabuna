@@ -37,6 +37,14 @@
   --shadow: 0 10px 30px rgba(30, 27, 22, 0.18);
   --focus: #1E7A41;
 
+  /* PIN lock screen: a cream brand surface in both themes, because the logo
+     artwork (dark wallet, dark + green wordmark) is drawn for cream. */
+  --lock-bg: #FAEED8;
+  --lock-ink: #231F20;
+  --lock-ink-soft: #6E6656;
+  --lock-key-active: #F3E5C9;
+  --lock-error: #BB3A28;
+
   color-scheme: light;
 }
 

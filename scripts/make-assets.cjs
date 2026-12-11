@@ -30,6 +30,40 @@ const INNER = LOGO_SVG
 const MARK_BOX = { x1: 366, y1: 168, x2: 1104, y2: 863 };
 const FULL_BOX = { x1: 344, y1: 168, x2: 1104, y2: 1286 };
 
+// Lock-screen lockup: the mark, then the two word paths set on ONE line
+// (dark "hisabuna" + green "kitabuna") centred under it. The word boxes come
+// from the path data so the words join on the same baseline.
+const MARK_GROUP = LOGO_SVG.match(/<g transform="translate\(65,0\)">[\s\S]*?<\/g>/)[0];
+const WORD_DARK = LOGO_SVG.match(/<path fill="#231F20" d="[^"]+"\/>/)[0];
+const WORD_GREEN = LOGO_SVG.match(/<path fill="#1E5B34" d="[^"]+"\/>/)[0];
+const W1 = { x1: 344.16, x2: 1097.53, y1: 939, y2: 1098.29 };   // hisabuna
+const W2 = { x1: 360.19, x2: 1080.93, y1: 1129, y2: 1287.09 };  // kitabuna
+
+function lockupSvg() {
+  const w = 1000;
+  const h = 900;
+  const markTarget = 720;
+  const wordTarget = 850;   // slightly wider than the mark, like the reference
+  const wordGap = 60;
+  const wordTop = 770;
+  const markScale = markTarget / (MARK_BOX.x2 - MARK_BOX.x1);
+  const markTx = (w - markTarget) / 2 - MARK_BOX.x1 * markScale;
+  const markTy = 40 - MARK_BOX.y1 * markScale;
+  const wordShift = W1.x2 + wordGap - W2.x1;
+  const wordW = W2.x2 + wordShift - W1.x1;
+  const wordScale = wordTarget / wordW;
+  const wordTx = (w - wordTarget) / 2 - W1.x1 * wordScale;
+  const wordTy = wordTop - W1.y1 * wordScale;
+  const n = (v) => Number(v.toFixed(4));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
+  <g transform="translate(${n(markTx)} ${n(markTy)}) scale(${n(markScale)})">${MARK_GROUP}</g>
+  <g transform="translate(${n(wordTx)} ${n(wordTy)}) scale(${n(wordScale)})">
+    ${WORD_DARK}
+    <g transform="translate(${n(wordShift)} ${n(W1.y1 - W2.y1)})">${WORD_GREEN}</g>
+  </g>
+</svg>\n`;
+}
+
 function svg({ w, h, box = MARK_BOX, ratio = 0.8, circle = false, maskRatio = 1, bg = CREAM }) {
   const bw = box.x2 - box.x1;
   const bh = box.y2 - box.y1;
@@ -130,6 +164,12 @@ preview('icon-preview-adaptive', { w: 1024, h: 1024, box: FULL_BOX, circle: true
 preview('icon-preview-lockup', { w: 1024, h: 1024, box: FULL_BOX, circle: true, ratio: 0.70 });
 preview('splash-preview', { w: 390, h: 844, box: FULL_BOX, ratio: 0.72 });
 console.log('  tests/screens/icon-preview*.png, splash-preview.png');
+
+// Brand lockup used by the PIN lock screen (transparent, one-line wordmark).
+const imgDir = path.join(ROOT, 'www', 'img');
+fs.mkdirSync(imgDir, { recursive: true });
+fs.writeFileSync(path.join(imgDir, 'brand-lockup.svg'), lockupSvg());
+console.log('  www/img/brand-lockup.svg');
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('assets done');

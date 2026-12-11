@@ -742,7 +742,8 @@ const scenarios = {
       await sleep(200);
       return {
         shown: await evaluate("!document.querySelector('#lock').hidden"),
-        title: await evaluate("document.querySelector('#lock-title').innerText"),
+        logo: await evaluate("document.querySelector('.lock-brand')?.getAttribute('src')"),
+        logoWidth: await evaluate("Math.round(document.querySelector('.lock-brand')?.getBoundingClientRect().width || 0)"),
         keySize: await evaluate("(() => { const r = document.querySelector('.key').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()"),
         keypadBottom: await evaluate("Math.round(window.innerHeight - document.querySelector('.keypad').getBoundingClientRect().bottom)"),
       };
