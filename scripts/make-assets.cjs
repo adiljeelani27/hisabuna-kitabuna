@@ -1,6 +1,6 @@
-// Generates the Android launcher icons and splash screens from the new
-// Hisabuna Kitabuna logo: green/red rupee strokes beside a dark ledger with a
-// lime bar chart, over cream, with the two-line wordmark on the splash.
+// Generates the Android launcher icons and splash screens from the supplied
+// logo (assets/logo-wallet.svg): rupee strokes, wallet card and the two-line
+// "hisabuna kitabuna" wordmark, drawn as paths on cream.
 // Headless Chrome renders the SVG; no external services.
 // Run with: node scripts/make-assets.cjs
 const { spawnSync } = require('child_process');
@@ -12,70 +12,52 @@ const ROOT = path.join(__dirname, '..');
 const RES = path.join(ROOT, 'android', 'app', 'src', 'main', 'res');
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 
-// Logo palette, sampled from the supplied artwork. Cream matches the app bg.
+// Palette from the artwork. Cream matches the app background.
 const CREAM = '#FAEED8';
-const INK = '#242020';
-const GREEN = '#1A6B3C';
-const RED = '#A63B2B';
-const LIME = '#E5F489';
 
-const fontB64 = fs.readFileSync(path.join(ROOT, 'www', 'fonts', 'jost-700.woff2')).toString('base64');
+// The logo file is a 1440x1440 lockup. Its content, measured from the artwork:
+//   mark    x 366..1104, y 168..863
+//   word    x 344..1097, y 939..1286
+//   lockup  x 344..1104, y 168..1286
+const LOGO_SVG = fs.readFileSync(path.join(ROOT, 'assets', 'logo-wallet.svg'), 'utf8');
+const INNER = LOGO_SVG
+  .replace(/^[\s\S]*?<svg[^>]*>/, '')
+  .replace(/<\/svg>\s*$/, '')
+  .replace(/<metadata>[\s\S]*?<\/metadata>/g, '')
+  .replace(/<rect width="1440" height="1440" fill="#FAEED8"\/>/, '')
+  .replace(/<title>[\s\S]*?<\/title>/, '');
 
-// The mark on its own grid: rupee strokes on the left (x 18..235), ledger on
-// the right (x 263..608). Every bar and stroke is rounded like the original.
-const MARK = `
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M511 30 H150 L208 520" stroke="${GREEN}" stroke-width="54"/>
-    <path d="M45 190 H120 Q170 195 180 275 L196 520" stroke="${RED}" stroke-width="54"/>
-  </g>
-  <rect x="263" y="68" width="345" height="497" rx="34" fill="${INK}"/>
-  <rect x="298" y="150" width="281" height="70" rx="16" fill="${LIME}"/>
-  <g fill="${LIME}">
-    <path d="M316 466a24 24 0 0 1 24-24h5a24 24 0 0 1 24 24v87h-53z"/>
-    <path d="M407 390a24 24 0 0 1 24-24h4a24 24 0 0 1 24 24v163h-52z"/>
-    <path d="M497 320a24 24 0 0 1 24-24h5a24 24 0 0 1 24 24v233h-53z"/>
-  </g>`;
+const MARK_BOX = { x1: 366, y1: 168, x2: 1104, y2: 863 };
+const FULL_BOX = { x1: 344, y1: 168, x2: 1104, y2: 1286 };
 
-// Two lines, centred under the mark: dark "hisabuna", green "kitabuna".
-const WORD = `
-  <g font-family="Jost" font-weight="700" text-anchor="middle" textLength="640" lengthAdjust="spacingAndGlyphs">
-    <text x="313" y="730" font-size="150" fill="${INK}">hisabuna</text>
-    <text x="313" y="895" font-size="150" fill="${GREEN}">kitabuna</text>
-  </g>`;
-
-const MARK_BOX = { x1: 18, y1: 3, x2: 608, y2: 565 };
-const FULL_BOX = { x1: -10, y1: 3, x2: 636, y2: 935 };
-
-function svg({ w, h, markOnly = false, circle = false, maskRatio = 1, ratio = 0.8, bg = CREAM }) {
-  const box = markOnly ? MARK_BOX : FULL_BOX;
+function svg({ w, h, box = MARK_BOX, ratio = 0.8, circle = false, maskRatio = 1, bg = CREAM }) {
   const bw = box.x2 - box.x1;
   const bh = box.y2 - box.y1;
   const scale = (Math.min(w, h) * ratio) / Math.max(bw, bh);
-  const cx = w / 2;
-  const cy = h / 2;
-  const tx = cx - ((box.x1 + box.x2) / 2) * scale;
-  const ty = cy - ((box.y1 + box.y2) / 2) * scale;
+  const tx = w / 2 - ((box.x1 + box.x2) / 2) * scale;
+  const ty = h / 2 - ((box.y1 + box.y2) / 2) * scale;
+  // The artwork is one lockup; a box clip is what turns it into "mark only".
+  const bx = tx + box.x1 * scale;
+  const by = ty + box.y1 * scale;
   const clip = circle
-    ? `<clipPath id="c"><circle cx="${cx}" cy="${cy}" r="${(Math.min(w, h) / 2) * maskRatio}"/></clipPath>`
+    ? `<clipPath id="c"><circle cx="${w / 2}" cy="${h / 2}" r="${(Math.min(w, h) / 2) * maskRatio}"/></clipPath>`
     : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
-  <defs>${clip}</defs>
+  <defs>${clip}<clipPath id="b"><rect x="${bx}" y="${by}" width="${bw * scale}" height="${bh * scale}"/></clipPath></defs>
   <g ${circle ? 'clip-path="url(#c)"' : ''}>
     ${bg ? `<rect width="${w}" height="${h}" fill="${bg}"/>` : ''}
-    <g transform="translate(${tx} ${ty}) scale(${scale})">
-      ${MARK}
-      ${markOnly ? '' : WORD}
+    <g clip-path="url(#b)">
+      <g transform="translate(${tx} ${ty}) scale(${scale})">${INNER}</g>
     </g>
   </g>
 </svg>`;
 }
 
-function htmlFor(svgMarkup) {
+function htmlFor(markup) {
   return `<!doctype html><html><head><meta charset="utf-8"><style>
-    @font-face { font-family: 'Jost'; font-weight: 700; src: url(data:font/woff2;base64,${fontB64}) format('woff2'); }
     html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
     svg { display: block; }
-  </style></head><body>${svgMarkup}</body></html>`;
+  </style></head><body>${markup}</body></html>`;
 }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cashbook-assets-'));
@@ -112,14 +94,14 @@ console.log('launcher icons:');
 for (const [d, scale] of Object.entries(densities)) {
   const dir = path.join(RES, `mipmap-${d}`);
   const s = Math.round(48 * scale);
-  save(`icon-${d}`, { w: s, h: s, markOnly: true, ratio: 0.78 }, dir, 'ic_launcher.png');
-  // Circle inset: the whole mark stays inside the round mask (bbox diagonal
-  // 803 units at 0.62 of 48dp still leaves a margin on every side).
-  save(`icon-round-${d}`, { w: s, h: s, markOnly: true, circle: true, ratio: 0.62 }, dir, 'ic_launcher_round.png');
+  save(`icon-${d}`, { w: s, h: s, ratio: 0.78 }, dir, 'ic_launcher.png');
+  // Circle inset: the farthest mark pixel (wallet bottom-right) sits at 19.6dp
+  // of a 24dp radius, so the whole mark stays inside the round mask.
+  save(`icon-round-${d}`, { w: s, h: s, circle: true, ratio: 0.62 }, dir, 'ic_launcher_round.png');
+  // Adaptive foreground: keep the farthest pixel inside Android's 66dp safe
+  // circle (farthest point is 0.66 of the mark width from its centre).
   const f = Math.round(108 * scale);
-  // Keep the whole mark inside Android's 66dp safe circle: the furthest corner
-  // (the ledger's bottom-right) is 407/590 of the mark width from its centre.
-  save(`icon-fg-${d}`, { w: f, h: f, markOnly: true, ratio: 0.44, transparent: true }, dir, 'ic_launcher_foreground.png');
+  save(`icon-fg-${d}`, { w: f, h: f, ratio: 0.45, transparent: true }, dir, 'ic_launcher_foreground.png');
 }
 
 console.log('splash screens:');
@@ -131,22 +113,21 @@ const splashes = [
   ['drawable-port-xxhdpi', 960, 1600], ['drawable-port-xxxhdpi', 1280, 1920],
 ];
 for (const [dir, w, h] of splashes) {
-  save(`splash-${dir}`, { w, h, ratio: 0.72 }, path.join(RES, dir), 'splash.png');
+  save(`splash-${dir}`, { w, h, box: FULL_BOX, ratio: 0.72 }, path.join(RES, dir), 'splash.png');
 }
 
 // Human previews (committed so the design is easy to check later).
 const previews = path.join(ROOT, 'tests', 'screens');
 fs.mkdirSync(previews, { recursive: true });
-fs.copyFileSync(render('preview-icon', { w: 1024, h: 1024, markOnly: true, circle: true, ratio: 0.62 }),
-  path.join(previews, 'icon-preview.png'));
-fs.copyFileSync(render('preview-icon-square', { w: 1024, h: 1024, markOnly: true, ratio: 0.78 }),
-  path.join(previews, 'icon-preview-square.png'));
-fs.copyFileSync(render('preview-splash', { w: 390, h: 844, ratio: 0.72 }),
-  path.join(previews, 'splash-preview.png'));
+const preview = (name, spec) => fs.copyFileSync(render(name, spec), path.join(previews, `${name}.png`));
+preview('icon-preview', { w: 1024, h: 1024, circle: true, ratio: 0.62 });
+preview('icon-preview-square', { w: 1024, h: 1024, ratio: 0.78 });
 // What a circular launcher shows for the adaptive icon (72dp mask of 108dp).
-fs.copyFileSync(render('preview-adaptive', { w: 1024, h: 1024, markOnly: true, circle: true, maskRatio: 0.667, ratio: 0.44 }),
-  path.join(previews, 'icon-preview-adaptive.png'));
-console.log(`  tests/screens/icon-preview.png, icon-preview-square.png, icon-preview-adaptive.png, splash-preview.png`);
+preview('icon-preview-adaptive', { w: 1024, h: 1024, circle: true, maskRatio: 0.667, ratio: 0.45 });
+// The same circle with the wordmark, in case the full lockup is preferred.
+preview('icon-preview-lockup', { w: 1024, h: 1024, box: FULL_BOX, circle: true, ratio: 0.70 });
+preview('splash-preview', { w: 390, h: 844, box: FULL_BOX, ratio: 0.72 });
+console.log('  tests/screens/icon-preview*.png, splash-preview.png');
 
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('assets done');
