@@ -694,6 +694,95 @@ const scenarios = {
     },
   },
 
+  // Due-day chips: three days or less turns the chip red, further out stays
+  // outlined, no due date keeps the plain text. Also pins down what the
+  // "Outstanding" filter includes (remaining > 0, so settled rows drop out).
+  duechips: {
+    colorScheme: 'light',
+    async run({ evaluate, send, sleep }) {
+      const out = await evaluate(`(async () => {
+        const store = await import('./js/debt-store.js');
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const pads = (n) => String(n).padStart(2, '0');
+        const day = (d) => d.getFullYear() + '-' + pads(d.getMonth() + 1) + '-' + pads(d.getDate());
+        const now = new Date();
+        const inDays = (n) => { const d = new Date(now); d.setDate(d.getDate() + n); return day(d); };
+        const add = (person, amount, due) => store.createDebt({
+          kind: 'payable', person, amount, date: day(now), dueDate: due, note: '', reminder: false,
+        });
+
+        await add('Anas', 700, inDays(2));
+        await add('Lala', 1000, inDays(3));
+        await add('Farishta', 5000, inDays(9));
+        await add('Khurshaid', 1600, '');
+        await add('Hussain Ullah', 2000, '');
+        await add('Khalil', 4000, '');
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await wait(400);
+
+        document.querySelector('#btn-menu').click();
+        await wait(120);
+        document.querySelector('[data-nav="debts"]').click();
+        await wait(400);
+
+        const cardOf = (kind) => {
+          const c = document.querySelector('.debt-card.' + kind);
+          return {
+            bg: getComputedStyle(c).backgroundColor,
+            color: getComputedStyle(c).color,
+            amount: c.querySelector('.amount').innerText.replace(/\\s+/g, ' ').trim(),
+            sub: c.querySelector('.sub').innerText.trim(),
+          };
+        };
+        return {
+          cards: { payable: cardOf('payable'), receivable: cardOf('receivable') },
+          rows: [...document.querySelectorAll('.debt-row')].map((r) => {
+            const chip = r.querySelector('.due-chip');
+            return {
+              name: r.querySelector('.debt-name').innerText.replace(/\\s+/g, ' ').trim(),
+              due: r.querySelector('.debt-due-text').innerText.trim(),
+              chip: chip ? chip.innerText.trim() : null,
+              soon: chip ? chip.classList.contains('soon') : false,
+              chipBg: chip ? getComputedStyle(chip).backgroundColor : null,
+            };
+          }),
+        };
+      })()`);
+
+      const shot = await send('Page.captureScreenshot', { format: 'png' });
+      await sleep(200);
+
+      const filters = await evaluate(`(async () => {
+        const store = await import('./js/debt-store.js');
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const pads = (n) => String(n).padStart(2, '0');
+        const d = new Date();
+        const today = d.getFullYear() + '-' + pads(d.getMonth() + 1) + '-' + pads(d.getDate());
+        const anas = (await store.listDebts()).find(r => r.person === 'Anas');
+        await store.recordSettlement(anas.id, { amount: anas.amount, account: 'Cash', date: today });
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await wait(350);
+        const count = () => [...document.querySelectorAll('.debt-row')].length;
+        const names = () => [...document.querySelectorAll('.debt-row .debt-name')]
+          .map(n => n.innerText.replace(/\\s+/g, ' ').trim());
+        const all = count();
+        document.querySelector('[data-filter="outstanding"]').click();
+        await wait(250);
+        const outstanding = names();
+        document.querySelector('[data-filter="settled"]').click();
+        await wait(250);
+        const completed = names();
+        return { all, outstanding, completed };
+      })()`);
+
+      return {
+        ...out, filters,
+        __files: [{ name: 'screen-debts-duechips.png', base64: shot.data }],
+        __dir: 'screens',
+      };
+    },
+  },
+
   // Long press on a history row reveals a delete action; confirming removes
   // the transaction. Also checks that the sheet's Save and Cancel buttons match.
   hold: {

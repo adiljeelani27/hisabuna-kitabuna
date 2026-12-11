@@ -116,3 +116,12 @@ master prompt and the dashboard screenshot. Each line says what I chose.
 25. **Sheets** close when the empty backdrop is tapped, just like the Android back
     button. A confirm or name prompt dismissed that way counts as Cancel, so nothing
     is saved or deleted.
+26. **L&R look**: the two summary panels use the balance-block colours - dark =
+    payables, lime = receivables - and show the remaining total plus a pending count.
+    Each row's second line is "Due 13 Dec" plus a day chip: three days or fewer
+    (today and overdue included) fills the chip red, further out stays outlined, and
+    a record without a due date just says "No due date". The **Outstanding** filter
+    keeps every record on the selected side whose remaining amount is above zero
+    (unpaid and partial), including due-today and overdue; fully paid/received
+    records appear only under All and Completed. The summary amount is the sum of
+    those remaining amounts, not the original totals.

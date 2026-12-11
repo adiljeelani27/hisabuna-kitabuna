@@ -602,23 +602,39 @@ a { color: inherit; }
 
 /* ---------- liabilities & receivables ---------- */
 
-.debt-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 18px 0 2px; }
+/* Two summary panels share the balance block's language: dark = payables,
+   lime = receivables, no gap between them. */
+.debt-summary { display: grid; grid-template-columns: 1fr 1fr; margin: 18px 0 2px; }
 .debt-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 3px;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 132px;
   text-align: left;
-  padding: 14px 14px 12px;
-  background: var(--surface);
-  border: 1px solid var(--line-soft);
-  border-radius: 14px;
+  padding: 15px 18px 13px;
+  border: 0;
+  border-radius: 0;
 }
-.debt-card .caps-sm { font-size: 10px; color: var(--ink-soft); }
-.debt-card .amount { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
-.debt-card.payable .amount { color: var(--red); }
-.debt-card.receivable .amount { color: var(--green); }
-.debt-card .sub { font-size: 12px; color: var(--ink-soft); }
+.debt-card.payable { background: var(--panel-dark); color: var(--panel-dark-ink); }
+.debt-card.receivable {
+  align-items: flex-end;
+  text-align: right;
+  background: var(--lime);
+  color: var(--lime-ink);
+}
+.debt-card .caps-sm { font-size: 11px; color: inherit; }
+.debt-card .amount {
+  display: flex;
+  align-items: baseline;
+  font-size: clamp(24px, 7.4vw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.debt-card .amount .rs { font-size: 0.5em; font-weight: 500; margin-right: 3px; }
+.debt-card .sub { font-size: 13px; font-weight: 600; color: inherit; }
 
 .debt-tabs { gap: 22px; padding-top: 18px; }
 .debt-toolbar { margin-top: 12px; display: flex; align-items: center; gap: 8px; }
@@ -692,8 +708,33 @@ input.debt-search:focus { border-color: var(--focus); outline: none; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.debt-meta { font-size: 13px; color: var(--ink-soft); margin-top: 3px; }
-.debt-meta.overdue { color: var(--red); font-weight: 600; }
+.debt-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.debt-due-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.due-chip {
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.due-chip.soon {
+  background: var(--red-btn);
+  border-color: var(--red-btn);
+  color: var(--on-btn);
+}
 .debt-money { text-align: right; flex: none; }
 .debt-money .rem { font-size: 19px; font-weight: 600; }
 .debt-money .rem.settled { color: var(--green); }

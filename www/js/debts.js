@@ -67,8 +67,8 @@ export function statusLabel(kind, status) {
 // amount, so partial settlements immediately lower the total.
 export function summarizeDebts(records) {
   const summary = {
-    payable: { outstanding: 0, original: 0, paid: 0, openCount: 0, overdueCount: 0 },
-    receivable: { outstanding: 0, original: 0, paid: 0, openCount: 0, overdueCount: 0 },
+    payable: { outstanding: 0, original: 0, paid: 0, openCount: 0 },
+    receivable: { outstanding: 0, original: 0, paid: 0, openCount: 0 },
   };
   for (const record of records) {
     const kind = record.kind;
@@ -77,10 +77,7 @@ export function summarizeDebts(records) {
     summary[kind].original += info.amount;
     summary[kind].paid += info.paid;
     summary[kind].outstanding += info.remaining;
-    if (info.remaining > 0) {
-      summary[kind].openCount += 1;
-      if (isOverdue(record)) summary[kind].overdueCount += 1;
-    }
+    if (info.remaining > 0) summary[kind].openCount += 1;
   }
   return summary;
 }

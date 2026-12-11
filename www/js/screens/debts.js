@@ -4,7 +4,7 @@
 
 import {
   KIND_META, debtInfo, statusLabel, summarizeDebts, sortDebts, filterDebts,
-  dueLabel, isOverdue, overdueDays, paymentError, validateDebtInput, todayStr,
+  dueLabel, daysFromToday, isOverdue, overdueDays, paymentError, validateDebtInput, todayStr,
 } from '../debts.js';
 import {
   listDebts, getDebt, createDebt, updateDebt, recordSettlement,
@@ -48,6 +48,22 @@ function statusTag(record, info) {
   return `<span class="status ${cls}">${esc(statusLabel(record.kind, info.status))}</span>`;
 }
 
+// Second line of a record row: the due date plus a day-count chip. Three days
+// or fewer (including today and overdue) fills the chip red; a settled record
+// keeps only the date, since its countdown no longer matters.
+function dueState(record, info, today) {
+  if (!record.dueDate) return { text: 'No due date', chip: '' };
+  const days = daysFromToday(record.dueDate, today);
+  if (days === null) return { text: 'No due date', chip: '' };
+  const text = `Due ${formatDateShort(record.dueDate)}`;
+  if (info.settled) return { text, chip: '' };
+  const label = days === 0 ? 'Today'
+    : days > 0 ? `${days} day${days === 1 ? '' : 's'}`
+      : `${-days} day${days === -1 ? '' : 's'} late`;
+  const soon = days <= 3 ? ' soon' : '';
+  return { text, chip: `<span class="due-chip${soon}">${esc(label)}</span>` };
+}
+
 export function renderDebts(root, state) {
   const ui = state.debtsUi || (state.debtsUi = { kind: 'payable', status: 'all', query: '', searchOpen: false });
   if (ui.kind !== 'receivable') ui.kind = 'payable';
@@ -56,24 +72,21 @@ export function renderDebts(root, state) {
   const summary = summarizeDebts(records);
   const meta = KIND_META[ui.kind];
   const rows = sortDebts(filterDebts(records, { kind: ui.kind, status: ui.status, query: ui.query, today }));
-  const openCount = records.filter((r) => r.kind === ui.kind && debtInfo(r).remaining > 0).length;
 
   const card = (kind) => {
     const m = KIND_META[kind];
     const s = summary[kind];
-    const state = s.openCount === 0 ? 'Nothing outstanding'
-      : `${s.openCount} pending${s.overdueCount ? ` · ${s.overdueCount} overdue` : ''}`;
+    const state = s.openCount === 0 ? 'Nothing outstanding' : `${s.openCount} pending`;
     return `
       <button class="debt-card ${kind}" data-card="${kind}">
         <span class="caps-sm">${esc(m.plural)}</span>
-        <span class="amount">Rs ${esc(formatNumber(s.outstanding))}</span>
+        <span class="amount"><span class="rs">Rs</span>${esc(formatNumber(s.outstanding))}</span>
         <span class="sub">${state}</span>
       </button>`;
   };
 
   root.innerHTML = `
     <h1 class="page-title">Money owed</h1>
-    <p class="page-sub">Payables and receivables live here, never on the cashbook balance.</p>
 
     <div class="debt-summary">
       ${card('payable')}
@@ -116,16 +129,15 @@ export function renderDebts(root, state) {
       : `<ul class="debt-list">
           ${rows.map((record) => {
             const info = debtInfo(record);
-            const overdue = isOverdue(record, today);
-            const due = record.dueDate ? dueLabel(record, today) : 'No due date';
+            const due = dueState(record, info, today);
             const sub = info.paid > 0 && info.remaining > 0
-              ? `Rs ${formatNumber(info.paid)} paid · ${due}`
-              : due;
+              ? `Rs ${formatNumber(info.paid)} paid · ${due.text}`
+              : due.text;
             return `
               <li class="debt-row" data-debt-id="${esc(record.id)}">
                 <div class="debt-main">
                   <div class="debt-name">${esc(record.person)} ${statusTag(record, info)}</div>
-                  <div class="debt-meta ${overdue ? 'overdue' : ''}">${esc(sub)}</div>
+                  <div class="debt-meta"><span class="debt-due-text">${esc(sub)}</span>${due.chip}</div>
                 </div>
                 <div class="debt-money">
                   <div class="rem ${info.remaining === 0 ? 'settled' : ''}">Rs ${esc(formatNumber(info.remaining === 0 ? info.amount : info.remaining))}</div>
