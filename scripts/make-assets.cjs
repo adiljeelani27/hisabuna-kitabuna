@@ -94,14 +94,16 @@ console.log('launcher icons:');
 for (const [d, scale] of Object.entries(densities)) {
   const dir = path.join(RES, `mipmap-${d}`);
   const s = Math.round(48 * scale);
-  save(`icon-${d}`, { w: s, h: s, ratio: 0.78 }, dir, 'ic_launcher.png');
-  // Circle inset: the farthest mark pixel (wallet bottom-right) sits at 19.6dp
-  // of a 24dp radius, so the whole mark stays inside the round mask.
-  save(`icon-round-${d}`, { w: s, h: s, circle: true, ratio: 0.62 }, dir, 'ic_launcher_round.png');
-  // Adaptive foreground: keep the farthest pixel inside Android's 66dp safe
-  // circle (farthest point is 0.66 of the mark width from its centre).
+  // The full lockup (mark + wordmark), centred. Legacy icons get 0.70 so the
+  // wordmark is readable wherever the launcher does not mask the corners.
+  save(`icon-${d}`, { w: s, h: s, box: FULL_BOX, ratio: 0.70 }, dir, 'ic_launcher.png');
+  // Round icon: the lockup corner sits ~0.84 of the radius at 0.70, so every
+  // pixel of the mark and the wordmark stays inside the circular mask.
+  save(`icon-round-${d}`, { w: s, h: s, box: FULL_BOX, circle: true, ratio: 0.70 }, dir, 'ic_launcher_round.png');
+  // Adaptive foreground: the lockup's far corner must fit Android's 66dp safe
+  // circle, which allows at most 0.50 of the 108dp canvas.
   const f = Math.round(108 * scale);
-  save(`icon-fg-${d}`, { w: f, h: f, ratio: 0.45, transparent: true }, dir, 'ic_launcher_foreground.png');
+  save(`icon-fg-${d}`, { w: f, h: f, box: FULL_BOX, ratio: 0.50, transparent: true }, dir, 'ic_launcher_foreground.png');
 }
 
 console.log('splash screens:');
@@ -120,11 +122,11 @@ for (const [dir, w, h] of splashes) {
 const previews = path.join(ROOT, 'tests', 'screens');
 fs.mkdirSync(previews, { recursive: true });
 const preview = (name, spec) => fs.copyFileSync(render(name, spec), path.join(previews, `${name}.png`));
-preview('icon-preview', { w: 1024, h: 1024, circle: true, ratio: 0.62 });
-preview('icon-preview-square', { w: 1024, h: 1024, ratio: 0.78 });
+preview('icon-preview', { w: 1024, h: 1024, box: FULL_BOX, circle: true, ratio: 0.70 });
+preview('icon-preview-square', { w: 1024, h: 1024, box: FULL_BOX, ratio: 0.70 });
 // What a circular launcher shows for the adaptive icon (72dp mask of 108dp).
-preview('icon-preview-adaptive', { w: 1024, h: 1024, circle: true, maskRatio: 0.667, ratio: 0.45 });
-// The same circle with the wordmark, in case the full lockup is preferred.
+preview('icon-preview-adaptive', { w: 1024, h: 1024, box: FULL_BOX, circle: true, maskRatio: 0.667, ratio: 0.50 });
+// Same lockup, full circle: the launcher reference.
 preview('icon-preview-lockup', { w: 1024, h: 1024, box: FULL_BOX, circle: true, ratio: 0.70 });
 preview('splash-preview', { w: 390, h: 844, box: FULL_BOX, ratio: 0.72 });
 console.log('  tests/screens/icon-preview*.png, splash-preview.png');
