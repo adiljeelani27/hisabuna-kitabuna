@@ -44,12 +44,16 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     Git, JDK 17 and Android SDK (platforms 37.0 + 34, build-tools 34.0.0). Capacitor 9's
     plugins need **JDK 21** for Gradle, so JDK 21 is installed too and the build uses it
     (`JAVA_HOME=C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot`).
-15. **App name**: the Android launcher label is "Hisabuna Kitabuna". The name at the
-    top of the main screen is a separate, customizable setting (default
-    "Hisabuna Kitabuna", tap the header to change it); the same name is used in the
-    drawer and PDF/Excel headers. The PIN lock screen instead shows the brand
-    lockup (the logo with the one-line "hisabuna kitabuna" wordmark) on a fixed
-    cream surface in both themes, matching the opening-screen reference.
+15. **Names**: the app is always "Hisabuna Kitabuna" - launcher label, drawer brand,
+    document title and Settings > About - and no custom name changes it. The header
+    name opens a two-option section menu (Cashbook / Liabilities & Receivables)
+    instead of renaming. Both sections have their own name in Settings > Names
+    (settings keys `appName` and `debtsName`, defaults "Hisabuna Kitabuna" and
+    "Liabilities & Receivables"). The header shows the active section's name, the
+    drawer entry follows the L&R name, and the Cashbook name is used in PDF/Excel
+    headers. The PIN lock screen shows the fixed brand lockup (the logo with the
+    one-line "hisabuna kitabuna" wordmark) on a cream surface in both themes,
+    matching the opening-screen reference.
 16. **Balance block**: dark segment = spent share, lime segment = left share, digits
     recolour at the boundary, SPENT %/LEFT % sit in the top corners, OUT/IN + amounts
     at the bottom (per the later layout requests).

@@ -48,12 +48,65 @@ a { color: inherit; }
 }
 .header-title {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   text-align: center;
   font-size: 34px;
   font-weight: 700;
   letter-spacing: 0.02em;
   line-height: 1.1;
+  cursor: pointer;
 }
+.header-title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.header-caret { width: 20px; height: 20px; flex: none; opacity: 0.6; }
+.header-title:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* section switcher under the header name */
+.section-menu {
+  position: fixed;
+  z-index: 45;
+  min-width: 230px;
+  max-width: min(360px, calc(100vw - 16px));
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+.section-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 6px;
+  text-align: left;
+}
+.section-option:hover,
+.section-option:focus-visible { background: var(--surface-2); }
+.section-option-text { flex: 1; min-width: 0; }
+.section-option-name {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.section-option-kind { display: block; font-size: 12px; color: var(--ink-soft); }
+.section-check { width: 18px; height: 18px; flex: none; opacity: 0; color: var(--green); }
+.section-option.active .section-check { opacity: 1; }
 .icon-btn {
   width: 44px;
   height: 44px;

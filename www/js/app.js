@@ -4,8 +4,9 @@ import { init, getAll, listCategories, getSetting, setSetting } from './db.js';
 import { listAccounts } from './accounts.js';
 import { listDebts } from './debt-store.js';
 import { reconcileReminders, launchRecordId, onReminderTap } from './reminders.js';
-import { $, closeSheet, el, openSheet, toast } from './ui.js';
+import { $, closeSheet, el, esc, toast } from './ui.js';
 import { applyTheme } from './theme.js';
+import { APP_NAME, DEFAULT_CASHBOOK_NAME, DEFAULT_DEBTS_NAME, sectionName } from './brand.js';
 import { renderDashboard } from './screens/dashboard.js';
 import { renderCategories } from './screens/categories.js';
 import { renderReports } from './screens/reports.js';
@@ -16,14 +17,13 @@ import { openAccountsSheet } from './screens/accounts.js';
 import { renderDebts, openDebtDetail, prepareDebtFromNotification } from './screens/debts.js';
 import { hasPin, promptPin, verifyPin } from './pin.js';
 
-const DEFAULT_APP_NAME = 'Hisabuna Kitabuna';
-
 const state = {
   transactions: [],
   categories: [],
   accounts: ['Cash'],
   debts: [],
-  appName: DEFAULT_APP_NAME,
+  appName: DEFAULT_CASHBOOK_NAME,
+  debtsName: DEFAULT_DEBTS_NAME,
   period: 'all',
   screen: 'dashboard',
 };
@@ -41,53 +41,116 @@ async function loadData() {
   state.categories = await listCategories();
   state.accounts = await listAccounts();
   state.debts = await listDebts();
-  state.appName = await getSetting('appName', DEFAULT_APP_NAME);
+  state.appName = await getSetting('appName', DEFAULT_CASHBOOK_NAME);
+  state.debtsName = await getSetting('debtsName', DEFAULT_DEBTS_NAME);
 }
 
-// The name in the header is a setting; the same name is used everywhere
-// (drawer, lock screen, PDF and Excel header).
+// The header shows the active section's name; the official app name stays
+// fixed (document title and drawer brand) no matter how sections are named.
 function applyBrand() {
   const title = $('#header-title');
-  title.textContent = state.appName;
+  const name = sectionName(state);
+  $('#header-title-text').textContent = name;
   // long names shrink so they never collide with the two header icons
-  title.style.fontSize = state.appName.length > 14 ? '22px' : state.appName.length > 10 ? '26px' : '';
-  $('#drawer-brand').textContent = state.appName;
-  document.title = state.appName;
+  title.style.fontSize = name.length > 14 ? '22px' : name.length > 10 ? '26px' : '';
+  $('#drawer-brand').textContent = APP_NAME;
+  $('#drawer-debts').textContent = state.debtsName;
+  document.title = APP_NAME;
 }
 
-// Clicking the header name opens a small editor. Empty resets to the default.
-function openNameEditor() {
-  const node = el(`
-    <form>
-      <div class="sheet-handle"></div>
-      <h2 class="sheet-title">App name</h2>
-      <p class="muted" style="margin-top:-10px">Shown on the main screen and on PDF/Excel reports.</p>
-      <div class="field">
-        <input type="text" id="name-input" maxlength="30" value="${state.appName.replaceAll('"', '&quot;')}">
-      </div>
-      <div class="sheet-actions">
-        <button type="button" class="btn btn-ghost btn-block" id="name-reset">Default</button>
-        <button type="submit" class="btn btn-income btn-block">Save</button>
-      </div>
-    </form>
-  `);
-  openSheet(node);
-  node.querySelector('#name-input').focus({ preventScroll: true });
-  node.querySelector('#name-reset').addEventListener('click', () => {
-    node.querySelector('#name-input').value = DEFAULT_APP_NAME;
-  });
-  node.addEventListener('submit', async (e) => {
+// Section switcher: the header name opens a small dropdown with the two
+// ledgers. Renaming lives in Settings, not here.
+let sectionMenu = null;
+
+function closeSectionMenu({ focusTitle = false } = {}) {
+  if (!sectionMenu) return;
+  sectionMenu.remove();
+  sectionMenu = null;
+  const title = $('#header-title');
+  title.setAttribute('aria-expanded', 'false');
+  document.removeEventListener('pointerdown', onSectionPointerDown, true);
+  document.removeEventListener('keydown', onSectionKeyDown);
+  window.removeEventListener('resize', closeSectionMenu);
+  if (focusTitle) title.focus({ preventScroll: true });
+}
+
+function onSectionPointerDown(e) {
+  if (!sectionMenu) return;
+  if (sectionMenu.contains(e.target) || e.target.closest('#header-title')) return;
+  closeSectionMenu();
+}
+
+function onSectionKeyDown(e) {
+  if (!sectionMenu) return;
+  if (e.key === 'Escape') {
     e.preventDefault();
-    const value = node.querySelector('#name-input').value.trim() || DEFAULT_APP_NAME;
-    await setSetting('appName', value);
-    state.appName = value;
-    applyBrand();
-    closeSheet();
-    toast('Name updated');
+    closeSectionMenu({ focusTitle: true });
+    return;
+  }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  e.preventDefault();
+  const items = [...sectionMenu.querySelectorAll('.section-option')];
+  const index = items.indexOf(document.activeElement);
+  const next = e.key === 'ArrowDown'
+    ? (index + 1) % items.length
+    : (index - 1 + items.length) % items.length;
+  items[next].focus();
+}
+
+function openSectionMenu() {
+  if (sectionMenu) {
+    closeSectionMenu();
+    return;
+  }
+  const title = $('#header-title');
+  const active = state.screen === 'debts' ? 'debts' : 'dashboard';
+  const options = [
+    { screen: 'dashboard', name: state.appName || DEFAULT_CASHBOOK_NAME, kind: 'Main ledger' },
+    { screen: 'debts', name: state.debtsName || DEFAULT_DEBTS_NAME, kind: 'Debts & loans' },
+  ];
+  const menu = el(`
+    <div class="section-menu" id="section-menu" role="menu" aria-label="Switch section">
+      ${options.map((option) => `
+        <button type="button" class="section-option ${active === option.screen ? 'active' : ''}"
+          data-screen="${option.screen}" role="menuitemradio" aria-checked="${active === option.screen}">
+          <span class="section-option-text">
+            <span class="section-option-name">${esc(option.name)}</span>
+            <span class="section-option-kind">${esc(option.kind)}</span>
+          </span>
+          <svg class="section-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+        </button>`).join('')}
+    </div>
+  `);
+  document.body.appendChild(menu);
+
+  // centred under the header name, kept inside the viewport
+  const rect = title.getBoundingClientRect();
+  const menuRect = menu.getBoundingClientRect();
+  const margin = 8;
+  const left = Math.max(margin, Math.min(
+    rect.left + rect.width / 2 - menuRect.width / 2,
+    window.innerWidth - menuRect.width - margin,
+  ));
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.top = `${Math.round(rect.bottom + 8)}px`;
+
+  sectionMenu = menu;
+  title.setAttribute('aria-expanded', 'true');
+  menu.querySelector('.section-option')?.focus({ preventScroll: true });
+  menu.addEventListener('click', (e) => {
+    const option = e.target.closest('[data-screen]');
+    if (!option) return;
+    const screen = option.dataset.screen;
+    closeSectionMenu();
+    showScreen(screen);
   });
+  document.addEventListener('pointerdown', onSectionPointerDown, true);
+  document.addEventListener('keydown', onSectionKeyDown);
+  window.addEventListener('resize', closeSectionMenu);
 }
 
 function render() {
+  applyBrand();
   for (const [name, node] of Object.entries(screens)) node.hidden = name !== state.screen;
   $('#action-bar').hidden = state.screen !== 'dashboard';
   if (state.screen === 'dashboard') renderDashboard(screens.dashboard, state);
@@ -99,7 +162,6 @@ function render() {
 
 async function refresh() {
   await loadData();
-  applyBrand();
   render();
   // Keep due-date alarms in step with today's dates and outstanding amounts.
   reconcileReminders().catch(() => {});
@@ -136,7 +198,8 @@ async function boot() {
   applyTheme();
   await init();
   // brand before the lock so the PIN screen shows the right name
-  state.appName = await getSetting('appName', DEFAULT_APP_NAME);
+  state.appName = await getSetting('appName', DEFAULT_CASHBOOK_NAME);
+  state.debtsName = await getSetting('debtsName', DEFAULT_DEBTS_NAME);
   applyBrand();
   if (await hasPin()) await lockApp();
   await refresh();
@@ -156,7 +219,13 @@ async function boot() {
     .catch(() => {});
 
   $('#btn-menu').addEventListener('click', () => showDrawer(true));
-  $('#header-title').addEventListener('click', openNameEditor);
+  $('#header-title').addEventListener('click', openSectionMenu);
+  $('#header-title').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openSectionMenu();
+    }
+  });
   $('#btn-search').addEventListener('click', () => openSearchSheet(state));
   $('#btn-income').addEventListener('click', () => {
     if (state.screen !== 'dashboard') showScreen('dashboard');
@@ -198,12 +267,14 @@ async function boot() {
       reconcileReminders().catch(() => {});
     });
     App.addListener('backButton', ({ canGoBack }) => {
+      if (sectionMenu) { closeSectionMenu(); return; }
       if (!$('#sheet-backdrop').hidden) { closeSheet(); return; }
       if (!$('#drawer').hidden) { showDrawer(false); return; }
       if (state.screen !== 'dashboard') { showScreen('dashboard'); return; }
       if (!canGoBack) App.exitApp();
     });
   }
+  document.documentElement.dataset.ready = '1';
 }
 
 boot();

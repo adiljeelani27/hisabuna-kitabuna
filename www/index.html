@@ -16,7 +16,10 @@
       <button class="icon-btn" id="btn-menu" aria-label="Menu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
       </button>
-      <div class="header-title" id="header-title" role="button" tabindex="0" aria-label="Edit app name" style="font-size:22px">Hisabuna Kitabuna</div>
+      <div class="header-title" id="header-title" role="button" tabindex="0" aria-label="Switch section" aria-haspopup="menu" aria-expanded="false" style="font-size:22px">
+        <span class="header-title-text" id="header-title-text">Hisabuna Kitabuna</span>
+        <svg class="header-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
       <button class="icon-btn" id="btn-search" aria-label="Search and filter">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
       </button>
@@ -43,7 +46,7 @@
       <button class="drawer-link" data-nav="reports">Reports</button>
       <button class="drawer-link" data-nav="categories">Categories</button>
       <button class="drawer-link" data-accounts="1">Accounts</button>
-      <button class="drawer-link" data-nav="debts">Liabilities &amp; Receivables</button>
+      <button class="drawer-link" data-nav="debts" id="drawer-debts">Liabilities &amp; Receivables</button>
       <button class="drawer-link" data-nav="settings">Settings</button>
       <button class="drawer-link" data-nav="search">Search &amp; filter</button>
     </div>

@@ -1,8 +1,10 @@
 // Settings: theme, PIN lock, backup/restore and about.
 
-import { esc, toast, confirmSheet } from '../ui.js';
+import { esc, toast, confirmSheet, el, openSheet, closeSheet } from '../ui.js';
 import { getThemeChoice, setThemeChoice } from '../theme.js';
 import { hasPin, setPin, verifyPin, removePin, promptPin } from '../pin.js';
+import { setSetting } from '../db.js';
+import { APP_NAME, DEFAULT_CASHBOOK_NAME, DEFAULT_DEBTS_NAME } from '../brand.js';
 import { exportBackup, restoreBackupFile, pickFile } from '../backup.js';
 import { openAccountsSheet } from './accounts.js';
 import {
@@ -25,7 +27,26 @@ export async function renderSettings(root, state) {
     <h1 class="page-title">Settings</h1>
     <p class="page-sub">Appearance, security and your data.</p>
 
-    <div class="caps-sm" style="margin:18px 0 8px">Theme</div>
+    <div class="caps-sm" style="margin:18px 0 8px">Names</div>
+    <ul class="list">
+      <li class="list-row">
+        <div class="grow">
+          <div class="list-title">Cashbook name</div>
+          <div class="list-sub">${esc(state.appName)} · used in the header and on reports</div>
+        </div>
+        <button class="btn btn-ghost" style="height:40px;padding:0 16px" id="name-cashbook">Change</button>
+      </li>
+      <li class="list-row">
+        <div class="grow">
+          <div class="list-title">Liabilities &amp; Receivables name</div>
+          <div class="list-sub">${esc(state.debtsName)} · used in the header and drawer</div>
+        </div>
+        <button class="btn btn-ghost" style="height:40px;padding:0 16px" id="name-debts">Change</button>
+      </li>
+    </ul>
+    <p class="list-sub" style="margin:8px 0 0">These names label their sections only. The app name always stays ${esc(APP_NAME)}.</p>
+
+    <div class="caps-sm" style="margin:26px 0 8px">Theme</div>
     <div class="chips" id="theme-chips">
       ${['system', 'light', 'dark'].map((t) =>
         `<button class="chip ${theme === t ? 'active' : ''}" data-theme="${t}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}
@@ -111,7 +132,7 @@ export async function renderSettings(root, state) {
     <ul class="list">
       <li class="list-row">
         <div class="grow">
-          <div class="list-title">${esc(state.appName)} 1.0</div>
+          <div class="list-title">${esc(APP_NAME)} 1.0</div>
           <div class="list-sub">Fully offline · PKR · ${esc(state.transactions.length)} transactions${state.debts?.length ? ` · ${esc(state.debts.length)} debt records` : ''} stored on this device</div>
         </div>
       </li>
@@ -128,6 +149,57 @@ export async function renderSettings(root, state) {
   root.querySelector('#accounts-manage').addEventListener('click', () => {
     openAccountsSheet(state.transactions, state.accounts);
   });
+
+  // One rename sheet for both sections; the official app name is untouched.
+  const openNameSheet = ({ key, title, hint, defaultValue }) => {
+    const current = state[key] || defaultValue;
+    const node = el(`
+      <form>
+        <div class="sheet-handle"></div>
+        <h2 class="sheet-title">${esc(title)}</h2>
+        <p class="muted" style="margin-top:-10px">${esc(hint)}</p>
+        <div class="field">
+          <input type="text" id="name-input" maxlength="30" value="${esc(current)}" autocomplete="off">
+        </div>
+        <div class="sheet-actions">
+          <button type="button" class="btn btn-ghost btn-block" id="name-reset">Default</button>
+          <button type="submit" class="btn btn-income btn-block">Save</button>
+        </div>
+      </form>
+    `);
+    openSheet(node);
+    const input = node.querySelector('#name-input');
+    input.focus({ preventScroll: true });
+    input.select();
+    node.querySelector('#name-reset').addEventListener('click', () => {
+      input.value = defaultValue;
+      input.focus({ preventScroll: true });
+    });
+    node.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const value = input.value.trim() || defaultValue;
+      await setSetting(key, value);
+      state[key] = value;
+      closeSheet();
+      toast('Name updated');
+      // Re-render the header, drawer and this screen with the new name.
+      document.dispatchEvent(new Event('cashbook:data-changed'));
+    });
+  };
+
+  root.querySelector('#name-cashbook').addEventListener('click', () => openNameSheet({
+    key: 'appName',
+    title: 'Cashbook name',
+    hint: 'Shown in the header and on PDF/Excel reports.',
+    defaultValue: DEFAULT_CASHBOOK_NAME,
+  }));
+
+  root.querySelector('#name-debts').addEventListener('click', () => openNameSheet({
+    key: 'debtsName',
+    title: 'Liabilities & Receivables name',
+    hint: 'Shown in the header and in the menu.',
+    defaultValue: DEFAULT_DEBTS_NAME,
+  }));
 
   const saveAndSync = async (patch, message) => {
     await saveReminderSettings(patch);

@@ -12,6 +12,114 @@ const scenarios = {
     },
   },
 
+  // The header name opens a two-option section menu; renaming lives in
+  // Settings and the official app name stays independent.
+  sections: {
+    colorScheme: 'light',
+    async run({ evaluate, send }) {
+      const out = {};
+      const files = [];
+
+      // wait for boot to finish binding the header
+      out.boot = await evaluate(`(async () => {
+        for (let i = 0; i < 40; i++) {
+          if (document.documentElement.dataset.ready === '1') return 'ready';
+          await new Promise(r => setTimeout(r, 100));
+        }
+        return 'not-ready';
+      })()`);
+
+      out.menu = await evaluate(`(async () => {
+        const title = document.querySelector('#header-title-text').innerText;
+        document.querySelector('#header-title').click();
+        await new Promise(r => setTimeout(r, 150));
+        const menu = document.querySelector('#section-menu');
+        if (!menu) throw new Error('section menu did not open');
+        return {
+          title,
+          options: [...menu.querySelectorAll('.section-option')].map(o => ({
+            name: o.querySelector('.section-option-name').innerText,
+            kind: o.querySelector('.section-option-kind').innerText,
+            active: o.classList.contains('active'),
+          })),
+          insideViewport: (() => {
+            const r = menu.getBoundingClientRect();
+            return r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight;
+          })(),
+        };
+      })()`);
+
+      const shot = await send('Page.captureScreenshot', { format: 'png' });
+      files.push({ name: 'sections-menu.png', base64: shot.data });
+
+      out.switch = await evaluate(`(async () => {
+        document.querySelector('#section-menu [data-screen="debts"]').click();
+        await new Promise(r => setTimeout(r, 300));
+        return {
+          debtsShown: !document.querySelector('#screen-debts').hidden,
+          header: document.querySelector('#header-title-text').innerText,
+          drawerLabel: document.querySelector('#drawer-debts').innerText,
+        };
+      })()`);
+
+      out.back = await evaluate(`(async () => {
+        document.querySelector('#header-title').click();
+        await new Promise(r => setTimeout(r, 150));
+        const menu = document.querySelector('#section-menu');
+        if (!menu) throw new Error('section menu did not reopen');
+        const optionCount = menu.querySelectorAll('.section-option').length;
+        menu.querySelector('[data-screen="dashboard"]').click();
+        await new Promise(r => setTimeout(r, 250));
+        return {
+          optionCount,
+          dashboardShown: !document.querySelector('#screen-dashboard').hidden,
+          header: document.querySelector('#header-title-text').innerText,
+        };
+      })()`);
+
+      out.renamed = await evaluate(`(async () => {
+        document.querySelector('#btn-menu').click();
+        await new Promise(r => setTimeout(r, 120));
+        document.querySelector('[data-nav="settings"]').click();
+        await new Promise(r => setTimeout(r, 250));
+        const aboutBefore = [...document.querySelectorAll('#screen-settings .list-title')]
+          .find(n => n.innerText.includes('1.0'))?.innerText;
+
+        document.querySelector('#name-debts').click();
+        await new Promise(r => setTimeout(r, 150));
+        document.querySelector('#name-input').value = 'Udhaar Khata';
+        document.querySelector('#sheet form').requestSubmit();
+        await new Promise(r => setTimeout(r, 350));
+
+        document.querySelector('#name-cashbook').click();
+        await new Promise(r => setTimeout(r, 150));
+        document.querySelector('#name-input').value = 'Ghar Khata';
+        document.querySelector('#sheet form').requestSubmit();
+        await new Promise(r => setTimeout(r, 350));
+
+        const aboutAfter = [...document.querySelectorAll('#screen-settings .list-title')]
+          .find(n => n.innerText.includes('1.0'))?.innerText;
+        const docTitle = document.title;
+        const drawerBrand = document.querySelector('#drawer-brand').innerText;
+        const drawerDebts = document.querySelector('#drawer-debts').innerText;
+
+        document.querySelector('#btn-menu').click();
+        await new Promise(r => setTimeout(r, 120));
+        document.querySelector('[data-nav="debts"]').click();
+        await new Promise(r => setTimeout(r, 300));
+        const debtsHeader = document.querySelector('#header-title-text').innerText;
+
+        // restore the defaults so later scenarios start clean
+        const db = await import('./js/db.js');
+        await db.setSetting('appName', 'Hisabuna Kitabuna');
+        await db.setSetting('debtsName', 'Liabilities & Receivables');
+        return { aboutBefore, aboutAfter, docTitle, drawerBrand, drawerDebts, debtsHeader };
+      })()`);
+
+      return { ...out, __files: files, __dir: 'screens' };
+    },
+  },
+
   // Full user flow: add, edit, delete, search, navigate, exports, persistence.
   flow: {
     colorScheme: 'light',
@@ -242,13 +350,19 @@ const scenarios = {
         const orig = URL.createObjectURL;
         URL.createObjectURL = (blob) => { saved.push(blob); return orig(blob); };
 
-        // custom app name must appear in the PDF header
-        document.querySelector('#header-title').click();
+        // custom Cashbook name (set in Settings) must appear in the PDF header
+        document.querySelector('#btn-menu').click();
+        await new Promise(r => setTimeout(r, 120));
+        document.querySelector('[data-nav="settings"]').click();
+        await new Promise(r => setTimeout(r, 250));
+        const aboutName = [...document.querySelectorAll('#screen-settings .list-title')]
+          .find(n => n.innerText.includes('1.0'))?.innerText;
+        document.querySelector('#name-cashbook').click();
         await new Promise(r => setTimeout(r, 200));
         document.querySelector('#name-input').value = 'HISAB TEST';
         document.querySelector('#sheet form').requestSubmit();
-        await new Promise(r => setTimeout(r, 300));
-        const headerName = document.querySelector('#header-title').innerText;
+        await new Promise(r => setTimeout(r, 400));
+        const headerName = document.querySelector('#header-title-text').innerText;
 
         document.querySelector('#btn-menu').click();
         await new Promise(r => setTimeout(r, 100));
@@ -276,6 +390,7 @@ const scenarios = {
           ],
           sizes: saved.map(b => b.size),
           headerName,
+          aboutName,
           nameInPdf,
         };
       })()`);
