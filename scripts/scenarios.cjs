@@ -153,7 +153,29 @@ const scenarios = {
         net: document.querySelector('.history-head .caps:last-child').innerText.trim(),
         firstRow: document.querySelector('.tx-row .tx-name').innerText.trim(),
         barSpent: document.querySelector('.balance-block').style.getPropertyValue('--spent'),
+        danger: document.querySelector('.balance-block').classList.contains('danger'),
+        numberColor: getComputedStyle(document.querySelector('.balance-layer.cream .balance-number')).color,
       }))()`);
+
+      // tapping the empty backdrop above a sheet closes it
+      results.backdropCloses = await evaluate(`(async () => {
+        document.querySelector('#btn-expense').click();
+        await new Promise(r => setTimeout(r, 300));
+        const backdrop = document.querySelector('#sheet-backdrop');
+        const opened = !backdrop.hidden;
+        backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        await new Promise(r => setTimeout(r, 150));
+        return { opened, closed: backdrop.hidden };
+      })()`);
+
+      // a confirm sheet tapped away resolves as cancelled
+      results.backdropConfirm = await evaluate(`(async () => {
+        const ui = await import('./js/ui.js');
+        const answer = ui.confirmSheet({ title: 'Test', message: 'Tap outside to close' });
+        await new Promise(r => setTimeout(r, 150));
+        document.querySelector('#sheet-backdrop').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        return { answer: await answer, closed: document.querySelector('#sheet-backdrop').hidden };
+      })()`);
 
       // tapping the big balance digits opens the accounts sheet (Cash by default)
       results.accountsTap = await evaluate(`(async () => {
@@ -178,6 +200,7 @@ const scenarios = {
           number: document.querySelector('.balance-layer.cream .balance-number').innerText.trim(),
           spent: document.querySelector('.balance-layer.cream .balance-top .pct:first-child').innerText.trim(),
           left: document.querySelector('.balance-layer.cream .balance-top .pct:last-child').innerText.trim(),
+          danger: document.querySelector('.balance-block').classList.contains('danger'),
         };
       })()`);
 
@@ -965,6 +988,31 @@ const scenarios = {
       await evaluate(press('1234'));
       await sleep(400);
       results.unlocked = await evaluate("document.querySelector('#lock').hidden");
+
+      // A stray "visible" event with no background trip must not re-lock the
+      // app once the correct PIN has just been entered.
+      results.strayVisibleState = await evaluate(`(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        return document.visibilityState;
+      })()`);
+      await sleep(700);
+      results.staysUnlocked = await evaluate("document.querySelector('#lock').hidden");
+
+      // After the grace window, a real hidden -> visible trip still locks.
+      await sleep(3200);
+      await evaluate(`(() => {
+        let vis = 'hidden';
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => vis });
+        document.dispatchEvent(new Event('visibilitychange'));
+        vis = 'visible';
+        document.dispatchEvent(new Event('visibilitychange'));
+        return true;
+      })()`);
+      await sleep(700);
+      results.relockAfterBackground = await evaluate("!document.querySelector('#lock').hidden");
+      await evaluate(press('1234'));
+      await sleep(400);
+      results.unlockedAgain = await evaluate("document.querySelector('#lock').hidden");
 
       await evaluate(`(async () => { const pin = await import('./js/pin.js'); await pin.removePin(); })()`);
       await send('Page.reload');

@@ -181,6 +181,11 @@ a { color: inherit; }
 }
 .balance-number .rs { font-size: 0.42em; font-weight: 500; margin-right: 0.06em; }
 
+/* Almost all income spent: the remaining balance turns red as a warning. The
+   number is drawn in both clipped layers, so colour each one for its segment. */
+.balance-block.danger .balance-layer.cream .balance-number { color: var(--balance-warn); }
+.balance-block.danger .balance-layer.ink .balance-number { color: var(--balance-warn-ink); }
+
 .balance-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .balance-layer .pct { font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; min-height: 1em; }
 .balance-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
@@ -693,7 +698,6 @@ input.debt-search:focus { border-color: var(--focus); outline: none; }
 .debt-money .rem { font-size: 19px; font-weight: 600; }
 .debt-money .rem.settled { color: var(--green); }
 .debt-money .of { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
-.debt-footnote { font-size: 12px; color: var(--ink-soft); margin: 18px 0 8px; }
 
 .status {
   display: inline-block;

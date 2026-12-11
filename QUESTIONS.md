@@ -28,8 +28,10 @@ master prompt and the dashboard screenshot. Each line says what I chose.
    rename any of them (including Other) by tapping the selected chip again.
    Deleting one never deletes transactions - they show as Uncategorized.
 9. **PIN**: 4 digits, optional, stored only as a salted PBKDF2-SHA256 hash.
-   When set, it is asked at start and again when the app comes back from the
-   background. Backups deliberately exclude the PIN.
+   When set, it is asked at start and again after the app has really been in the
+   background. A late launch/resume event cannot re-ask right after a correct PIN
+   (there is a 3-second grace), and only one PIN screen can exist at a time.
+   Backups deliberately exclude the PIN.
 10. **Excel export** has two sheets: Transactions (styled, with SUM formulas) and
     Accounts (SUMIF formulas that stay live when you edit the data).
 11. **PDF export** uses Helvetica because only Jost woff2 is available and jsPDF
@@ -56,7 +58,8 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     matching the opening-screen reference.
 16. **Balance block**: dark segment = spent share, lime segment = left share, digits
     recolour at the boundary, SPENT %/LEFT % sit in the top corners, OUT/IN + amounts
-    at the bottom (per the later layout requests).
+    at the bottom (per the later layout requests). From 95% spent the remaining
+    amount turns red as a warning (a light red on the dark panel, dark red on lime).
 17. **Accounts**: Cash is the default account and always exists. Every other name is
     the user's own - add, rename or delete it from the Accounts sheet (tap the balance
     digits or Settings > Money > Accounts). Renaming updates that account's
@@ -110,3 +113,6 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     outside the Play Store and cannot be removed from the APK. The keystore,
     `keystore.properties` and `KEYSTORE_INFO.txt` are kept out of git so nobody
     else can sign a fake update.
+25. **Sheets** close when the empty backdrop is tapped, just like the Android back
+    button. A confirm or name prompt dismissed that way counts as Cancel, so nothing
+    is saved or deleted.

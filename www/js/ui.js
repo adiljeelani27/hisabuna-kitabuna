@@ -34,12 +34,16 @@ export function toast(message) {
   toastTimer = setTimeout(() => node.classList.remove('show'), 2200);
 }
 
-// One sheet at a time, rendered into #sheet.
-export function openSheet(content) {
+// One sheet at a time, rendered into #sheet. `onDismiss` lets a sheet settle
+// its promise when the user taps the empty backdrop instead of a button.
+let dismissHandler = null;
+
+export function openSheet(content, { onDismiss = null } = {}) {
   const backdrop = $('#sheet-backdrop');
   const sheet = $('#sheet');
   sheet.replaceChildren(content);
   backdrop.hidden = false;
+  dismissHandler = onDismiss;
   document.body.style.overflow = 'hidden';
   return sheet;
 }
@@ -48,8 +52,22 @@ export function closeSheet() {
   const backdrop = $('#sheet-backdrop');
   backdrop.hidden = true;
   $('#sheet').replaceChildren();
+  dismissHandler = null;
   document.body.style.overflow = '';
 }
+
+// A tap on the dimmed backdrop (but not on the sheet itself) closes the sheet.
+function dismissSheet() {
+  const handler = dismissHandler;
+  closeSheet();
+  if (handler) handler();
+}
+
+document.addEventListener('click', (e) => {
+  const backdrop = $('#sheet-backdrop');
+  if (!backdrop || backdrop.hidden || e.target !== backdrop) return;
+  dismissSheet();
+});
 
 // Loads the big UMD vendor scripts only when a screen actually needs them.
 const scripts = new Map();
@@ -90,7 +108,7 @@ export function confirmSheet({ title, message, confirmText = 'Delete', danger = 
       closeSheet();
       resolve(act === 'ok');
     });
-    openSheet(node);
+    openSheet(node, { onDismiss: () => resolve(false) });
   });
 }
 
@@ -133,7 +151,7 @@ export function inputSheet({ title, label = 'Name', value = '', placeholder = ''
       }
       finish(text);
     });
-    openSheet(node);
+    openSheet(node, { onDismiss: () => resolve(null) });
     const input = node.querySelector('#input-sheet-value');
     input.focus({ preventScroll: true });
     input.select();

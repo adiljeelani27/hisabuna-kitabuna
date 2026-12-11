@@ -134,7 +134,6 @@ export function renderDebts(root, state) {
               </li>`;
           }).join('')}
         </ul>`}
-    <p class="debt-footnote">Totals above are outstanding only. Payments move real money through the accounts you pick.</p>
 
     <div class="action-bar debt-add-bar">
       <button class="btn ${ui.kind === 'payable' ? 'btn-expense' : 'btn-income'} btn-block" id="debt-add">

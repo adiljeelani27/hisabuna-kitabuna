@@ -178,15 +178,23 @@ function showDrawer(show) {
 }
 
 let locking = false;
+// When the user last unlocked. Launch/resume events can arrive a moment after
+// the PIN screen closes; a short grace stops them from opening it again.
+let unlockedAt = 0;
+const UNLOCK_GRACE_MS = 3000;
+
 async function lockApp() {
-  if (locking || !(await hasPin())) return;
+  // Claim the lock before awaiting, so overlapping visibility/app events
+  // cannot stack a second PIN screen on top of the first.
+  if (locking) return;
   locking = true;
   try {
+    if (!(await hasPin())) return;
     let error = '';
     while (true) {
       const pin = await promptPin({ sub: 'Enter your PIN', error });
       if (pin === null) break;
-      if (await verifyPin(pin)) break;
+      if (await verifyPin(pin)) { unlockedAt = Date.now(); break; }
       error = 'Wrong PIN, try again';
     }
   } finally {
@@ -254,16 +262,25 @@ async function boot() {
 
   document.addEventListener('cashbook:data-changed', refresh);
 
-  // Relock after the app goes to the background.
-  const relock = () => { lockApp(); };
+  // Relock only after a real trip to the background. The launch/resume events
+  // can arrive late and would otherwise cover a just-unlocked app with the PIN
+  // screen again while the user is typing.
+  let wasBackgrounded = false;
+  const relockIfNeeded = () => {
+    if (!wasBackgrounded) return;
+    wasBackgrounded = false;
+    if (Date.now() - unlockedAt < UNLOCK_GRACE_MS) return;
+    lockApp();
+  };
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') relock();
+    if (document.visibilityState === 'hidden') wasBackgrounded = true;
+    else relockIfNeeded();
   });
   const App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
   if (App) {
     App.addListener('appStateChange', ({ isActive }) => {
-      if (!isActive) return;
-      relock();
+      if (!isActive) { wasBackgrounded = true; return; }
+      relockIfNeeded();
       reconcileReminders().catch(() => {});
     });
     App.addListener('backButton', ({ canGoBack }) => {

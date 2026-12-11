@@ -24,6 +24,8 @@
   --panel-dark-soft: #B8B1A0;
   --lime: #E5F489;
   --lime-ink: #1E1B16;
+  --balance-warn: #F58B78;            /* red digits on the dark segment */
+  --balance-warn-ink: #A5321F;        /* red digits on the lime segment */
 
   /* money */
   --green: #1E7A41;
@@ -63,6 +65,7 @@
   --panel-dark: #2B2820;
   --panel-dark-ink: #F3E9D3;
   --panel-dark-soft: #A69E8C;
+  --balance-warn: #FF9C87;
 
   --green: #5FBF83;
   --red: #E2705C;

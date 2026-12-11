@@ -73,6 +73,7 @@ export function renderDashboard(root, state) {
   const rows = sortNewestFirst(filterPeriod(state.transactions, state.period));
   const sum = summarize(rows);
   const widths = barWidths(sum);
+  const warning = sum.spentPct !== null && sum.spentPct >= 95;
   const netLabel = sum.net > 0 ? `+${formatNumber(sum.net)}` : formatNumber(sum.net);
   const byId = new Map(state.transactions.map((t) => [t.id, t]));
 
@@ -103,7 +104,7 @@ export function renderDashboard(root, state) {
       <span class="caps" id="period-label">${esc(periodLabel(state.period))}</span>
     </div>
 
-    <div class="balance-block" style="--spent: ${widths.spent}%">
+    <div class="balance-block${warning ? ' danger' : ''}" style="--spent: ${widths.spent}%">
       <div class="balance-seg dark"></div>
       <div class="balance-seg lime"></div>
       <div class="balance-layer cream">${content}</div>
