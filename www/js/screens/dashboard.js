@@ -2,11 +2,74 @@
 
 import { summarize, filterPeriod, sortNewestFirst, resolveCategoryName, barWidths } from '../calc.js';
 import { formatNumber, formatDateShort, periodLabel } from '../format.js';
-import { esc, periodTabsHTML } from '../ui.js';
+import { esc, periodTabsHTML, confirmSheet, toast } from '../ui.js';
+import { del } from '../db.js';
+import { removeSettlement } from '../debt-store.js';
 import { openTransactionSheet, openCategoryAssign } from './transaction.js';
 import { openAccountsSheet } from './accounts.js';
 
+const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+const HOLD_MS = 500;
+
+// One transaction can be revealed at a time. `suppress` swallows the click
+// that follows a long press so the edit sheet does not open by accident.
+let pressTimer = null;
+let pressStart = null;
+let activeRow = null;
+let docListener = null;
+const suppress = { id: null, at: 0 };
+
+function deactivateRow() {
+  if (activeRow) activeRow.classList.remove('long-pressed');
+  activeRow = null;
+  if (docListener) {
+    document.removeEventListener('pointerdown', docListener, true);
+    docListener = null;
+  }
+}
+
+function activateRow(row) {
+  deactivateRow();
+  activeRow = row;
+  row.classList.add('long-pressed');
+  suppress.id = row.dataset.id;
+  suppress.at = Date.now();
+  // Chrome drops a console error if vibrate runs without a real tap, so only
+  // buzz when the user has actually interacted with the page.
+  if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(15);
+  // Any press outside the delete button closes the revealed action.
+  docListener = (e) => {
+    if (e.target.closest('[data-delete]')) return;
+    deactivateRow();
+  };
+  document.addEventListener('pointerdown', docListener, true);
+}
+
+// Deleting a settlement transaction must also take it off the liability
+// record, otherwise the debt would still look partly paid.
+async function deleteTransaction(tx, categories = []) {
+  const name = resolveCategoryName(tx.categoryId, categories);
+  const ok = await confirmSheet({
+    title: 'Delete transaction?',
+    message: `${name} · Rs ${formatNumber(tx.amount)} on ${formatDateShort(tx.date)} will be removed${tx.debtId ? ', and its liability record will be updated.' : '.'}`,
+    confirmText: 'Delete',
+  });
+  if (!ok) return;
+  if (tx.debtId && tx.settlementId) {
+    try {
+      await removeSettlement(tx.debtId, tx.settlementId);
+    } catch {
+      await del('transactions', tx.id);
+    }
+  } else {
+    await del('transactions', tx.id);
+  }
+  toast('Transaction deleted');
+  document.dispatchEvent(new Event('cashbook:data-changed'));
+}
+
 export function renderDashboard(root, state) {
+  deactivateRow();
   const rows = sortNewestFirst(filterPeriod(state.transactions, state.period));
   const sum = summarize(rows);
   const widths = barWidths(sum);
@@ -73,10 +136,43 @@ export function renderDashboard(root, state) {
                 </div>
                 <div class="tx-divider"></div>
                 <div class="tx-amount ${t.type}">${t.type === 'income' ? '+' : '-'}${esc(formatNumber(t.amount))}</div>
+                <button type="button" class="tx-quick-delete" data-delete="1" aria-label="Delete transaction" tabindex="-1">${TRASH}</button>
               </li>`;
           }).join('')}
         </ul>`}
   `;
+
+  root.onpointerdown = (e) => {
+    const row = e.target.closest('.tx-row');
+    if (!row || e.target.closest('[data-delete]')) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    pressStart = { x: e.clientX, y: e.clientY };
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => {
+      pressTimer = null;
+      activateRow(row);
+    }, HOLD_MS);
+  };
+
+  root.onpointermove = (e) => {
+    if (!pressTimer || !pressStart) return;
+    if (Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 10) {
+      clearTimeout(pressTimer);
+      pressTimer = null;
+    }
+  };
+
+  const endPress = () => {
+    clearTimeout(pressTimer);
+    pressTimer = null;
+    pressStart = null;
+  };
+  root.onpointerup = endPress;
+  root.onpointercancel = endPress;
+  root.onpointerleave = endPress;
+  root.oncontextmenu = (e) => {
+    if (e.target.closest('.tx-row')) e.preventDefault();
+  };
 
   root.onclick = (e) => {
     const tab = e.target.closest('.tab');
@@ -89,11 +185,24 @@ export function renderDashboard(root, state) {
       openAccountsSheet(state.transactions, state.accounts);
       return;
     }
-    const assign = e.target.closest('[data-assign]');
+    const deleteButton = e.target.closest('[data-delete]');
     const row = e.target.closest('.tx-row');
+    if (deleteButton && row) {
+      e.stopPropagation();
+      const tx = byId.get(row.dataset.id);
+      deactivateRow();
+      if (tx) deleteTransaction(tx, state.categories);
+      return;
+    }
     if (!row) return;
     const tx = byId.get(row.dataset.id);
     if (!tx) return;
+    // The long press itself must not open the edit sheet.
+    if (row.dataset.id === suppress.id && Date.now() - suppress.at < 700) {
+      suppress.id = null;
+      return;
+    }
+    const assign = e.target.closest('[data-assign]');
     if (assign) {
       e.stopPropagation();
       openCategoryAssign(tx);

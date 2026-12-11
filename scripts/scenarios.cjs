@@ -546,6 +546,118 @@ const scenarios = {
     },
   },
 
+  // Long press on a history row reveals a delete action; confirming removes
+  // the transaction. Also checks that the sheet's Save and Cancel buttons match.
+  hold: {
+    colorScheme: 'light',
+    async run({ evaluate, send }) {
+      const files = [];
+      const shoot = async (name) => {
+        const shot = await send('Page.captureScreenshot', { format: 'png' });
+        files.push({ name: `${name}.png`, base64: shot.data });
+      };
+
+      await evaluate(`(async () => {
+        const db = await import('./js/db.js');
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const today = new Date();
+        const day = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+        const cats = await db.listCategories();
+        await db.add('transactions', { id: 't-income', type: 'income', amount: 5000, categoryId: cats[0].id, account: 'Cash', date: day, createdAt: Date.now() });
+        await db.add('transactions', { id: 't-expense', type: 'expense', amount: 1200, categoryId: cats[0].id, account: 'Cash', date: day, createdAt: Date.now() + 1 });
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await wait(500);
+      })()`);
+
+      const out = await evaluate(`(async () => {
+        const db = await import('./js/db.js');
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const result = {};
+
+        const row = document.querySelector('.tx-row');
+        const rect = row.getBoundingClientRect();
+        const point = { clientX: rect.left + 60, clientY: rect.top + rect.height / 2 };
+        const pointer = (kind, extra = {}) => row.dispatchEvent(new PointerEvent(kind, {
+          bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, ...point, ...extra,
+        }));
+
+        // 1. long press reveals the delete action and does not open the sheet
+        pointer('pointerdown');
+        await wait(650);
+        const active = document.querySelector('.tx-row.long-pressed');
+        const button = active && active.querySelector('[data-delete]');
+        result.revealed = Boolean(active);
+        result.buttonShown = button ? getComputedStyle(button).display !== 'none' : false;
+        result.sheetStayedClosed = document.querySelector('#sheet-backdrop').hidden;
+        pointer('pointerup');
+        result.rows = document.querySelectorAll('.tx-row').length;
+
+        // 2. cancel keeps the transaction
+        button.click();
+        await wait(260);
+        result.confirmTitle = document.querySelector('#sheet .sheet-title')?.innerText;
+        result.confirmText = document.querySelector('#sheet .muted')?.innerText;
+        document.querySelector('#sheet [data-act="cancel"]').click();
+        await wait(400);
+        result.afterCancel = (await db.getAll('transactions')).length;
+
+        // 3. confirm deletes it and the balance follows
+        const row2 = document.querySelector('.tx-row');
+        const r2 = row2.getBoundingClientRect();
+        const p2 = { clientX: r2.left + 60, clientY: r2.top + r2.height / 2 };
+        row2.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 8, pointerType: 'touch', isPrimary: true, button: 0, ...p2 }));
+        await wait(650);
+        document.querySelector('.tx-row.long-pressed [data-delete]').click();
+        await wait(260);
+        document.querySelector('#sheet [data-act="ok"]').click();
+        await wait(800);
+        result.afterDelete = (await db.getAll('transactions')).length;
+        result.deletedId = 't-expense';
+        result.balance = document.querySelector('.balance-layer.cream .balance-number')?.innerText.replace(/\\s+/g, ' ').trim();
+        result.toast = document.querySelector('#toast')?.innerText;
+
+        // 4. dragging cancels the long press (scrolling must not reveal delete)
+        const row3 = document.querySelector('.tx-row');
+        const r3 = row3.getBoundingClientRect();
+        const p3 = { clientX: r3.left + 60, clientY: r3.top + r3.height / 2 };
+        row3.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 9, pointerType: 'touch', isPrimary: true, button: 0, ...p3 }));
+        row3.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 9, pointerType: 'touch', isPrimary: true, clientX: p3.clientX + 40, clientY: p3.clientY }));
+        await wait(650);
+        result.dragReveals = Boolean(document.querySelector('.tx-row.long-pressed'));
+
+        // 5. the transaction sheet: Save and Cancel are the same box
+        document.querySelector('#btn-expense').click();
+        await wait(320);
+        const save = document.querySelector('#tx-save').getBoundingClientRect();
+        const cancel = document.querySelector('#tx-cancel').getBoundingClientRect();
+        result.sheetButtons = {
+          save: [Math.round(save.width), Math.round(save.height)],
+          cancel: [Math.round(cancel.width), Math.round(cancel.height)],
+          same: Math.round(save.width) === Math.round(cancel.width) && Math.round(save.height) === Math.round(cancel.height),
+        };
+        const ui = await import('./js/ui.js');
+        ui.closeSheet();
+        return result;
+      })()`);
+
+      // Screenshot with the action revealed.
+      await evaluate(`(async () => {
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const row = document.querySelector('.tx-row');
+        const rect = row.getBoundingClientRect();
+        row.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 11, pointerType: 'touch', isPrimary: true, button: 0, clientX: rect.left + 60, clientY: rect.top + rect.height / 2 }));
+        await wait(650);
+      })()`);
+      await shoot('row-delete-revealed');
+      await evaluate(`(() => {
+        const row = document.querySelector('.tx-row.long-pressed');
+        if (row) row.classList.remove('long-pressed');
+      })()`);
+
+      return { ...out, __files: files, __dir: 'screens' };
+    },
+  },
+
   // Captures a screenshot of every sheet and screen into tests/screens/.
   screens: {
     colorScheme: 'light',

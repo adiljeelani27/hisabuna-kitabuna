@@ -187,6 +187,25 @@ a { color: inherit; }
 .tx-amount.income { color: var(--green); }
 .tx-amount.expense { color: var(--red); }
 
+/* Long press on a row slides out its delete action. */
+.tx-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tx-quick-delete {
+  display: none;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--red-btn);
+  color: var(--on-btn);
+}
+.tx-quick-delete svg { width: 20px; height: 20px; display: block; }
+.tx-row.long-pressed .tx-quick-delete { display: grid; animation: delete-pop 0.14s ease-out; }
+@keyframes delete-pop {
+  from { transform: scale(0.6); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
 .empty-state {
   text-align: center;
   color: var(--ink-soft);
@@ -236,6 +255,12 @@ a { color: inherit; }
 }
 .btn-block { width: 100%; }
 .btn-danger { background: var(--red-btn); color: var(--on-btn); height: 52px; }
+
+/* Sheet actions sit in one row: every button gets the same box, so Save and
+   Cancel are exactly the same size. The transparent border reserves the same
+   1px frame the ghost button draws, keeping both outer widths identical. */
+.sheet-actions .btn { height: 64px; flex: 1 1 0; min-width: 0; width: auto; border: 1px solid transparent; }
+.sheet-actions .btn-ghost { border-color: var(--line); }
 
 /* ---------- sheets ---------- */
 
