@@ -2,6 +2,7 @@
 
 import { getSetting, setSetting, del } from './db.js';
 import { $ } from './ui.js';
+import { setStatusBarIcons, syncStatusBar } from './theme.js';
 
 const ITERATIONS = 150000;
 const LENGTH = 4;
@@ -71,6 +72,7 @@ export function promptPin({ sub = 'Enter your PIN', error = '', allowCancel = fa
       keypad.onclick = null;
       document.removeEventListener('keydown', onKey);
       digits = '';
+      syncStatusBar();
     };
 
     const finish = (value) => {
@@ -109,5 +111,6 @@ export function promptPin({ sub = 'Enter your PIN', error = '', allowCancel = fa
 
     draw();
     lock.hidden = false;
+    setStatusBarIcons(true);
   });
 }

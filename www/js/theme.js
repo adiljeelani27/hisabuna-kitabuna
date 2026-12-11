@@ -16,6 +16,20 @@ export function resolvedTheme(choice = getThemeChoice()) {
 
 export function applyTheme(choice = getThemeChoice()) {
   document.documentElement.setAttribute('data-theme', resolvedTheme(choice));
+  syncStatusBar();
+}
+
+// Status bar icon colour follows the surface: dark icons on the light theme,
+// light icons on the dark theme. While the PIN lock is open the surface is
+// always cream, so pin.js forces dark icons and calls syncStatusBar on close.
+export function setStatusBarIcons(darkIcons) {
+  const sb = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.StatusBar;
+  if (!sb) return;
+  sb.setStyle({ style: darkIcons ? 'DARK' : 'LIGHT' }).catch(() => {});
+}
+
+export function syncStatusBar() {
+  setStatusBarIcons(document.documentElement.getAttribute('data-theme') !== 'dark');
 }
 
 export function setThemeChoice(choice) {
