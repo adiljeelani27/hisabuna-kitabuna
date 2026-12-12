@@ -247,7 +247,8 @@ a { color: inherit; }
 
 /* Long press on a row slides out its delete action. */
 .tx-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.tx-quick-delete {
+.tx-quick-delete,
+.debt-quick-delete {
   display: none;
   width: 42px;
   height: 42px;
@@ -257,8 +258,10 @@ a { color: inherit; }
   background: var(--red-btn);
   color: var(--on-btn);
 }
-.tx-quick-delete svg { width: 20px; height: 20px; display: block; }
-.tx-row.long-pressed .tx-quick-delete { display: grid; animation: delete-pop 0.14s ease-out; }
+.tx-quick-delete svg,
+.debt-quick-delete svg { width: 20px; height: 20px; display: block; }
+.tx-row.long-pressed .tx-quick-delete,
+.debt-row.long-pressed .debt-quick-delete { display: grid; animation: delete-pop 0.14s ease-out; }
 @keyframes delete-pop {
   from { transform: scale(0.6); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
@@ -718,6 +721,9 @@ input.debt-search:focus { border-color: var(--focus); outline: none; }
   padding: 15px 0;
   border-bottom: 1px solid var(--line-soft);
   cursor: pointer;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .debt-name {
   flex: 0 1 auto;

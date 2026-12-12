@@ -130,7 +130,9 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     and a completed row shows its original amount in ink with a "Paid"/"Received"
     tag. The day chip is red when the due date is three days away or less (today and
     overdue included) and outlined further out; a record without a due date simply
-    has no chip. The summary amount is the sum of remaining amounts, not the
+    has no chip. A long press on a row reveals the same red delete button as the
+    cashbook history; confirming removes the record, its payments and their account
+    transactions. The summary amount is the sum of remaining amounts, not the
     original totals. There is no separate "Outstanding" filter: All already shows
     every record, partial ones included, and Completed isolates the settled ones.
 27. **Drawer order**: Dashboard first, then the two ledgers under it, then

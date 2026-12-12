@@ -25,6 +25,62 @@ const FILTERS = [
 ];
 
 const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+const HOLD_MS = 500;
+
+// Same long-press reveal as the cashbook history: one row at a time shows a
+// red delete button, and the click that ends the press must not open the
+// detail sheet. `suppress` swallows it.
+let pressTimer = null;
+let pressStart = null;
+let activeRow = null;
+let docListener = null;
+const suppress = { id: null, at: 0 };
+
+function deactivateRow() {
+  if (activeRow) activeRow.classList.remove('long-pressed');
+  activeRow = null;
+  if (docListener) {
+    document.removeEventListener('pointerdown', docListener, true);
+    docListener = null;
+  }
+}
+
+function activateRow(row) {
+  deactivateRow();
+  activeRow = row;
+  row.classList.add('long-pressed');
+  suppress.id = row.dataset.debtId;
+  suppress.at = Date.now();
+  if (navigator.vibrate && navigator.userActivation?.hasBeenActive) navigator.vibrate(15);
+  docListener = (e) => {
+    if (e.target.closest('[data-del-debt]')) return;
+    deactivateRow();
+  };
+  document.addEventListener('pointerdown', docListener, true);
+}
+
+// Ask, then delete the record. Deleting a record also removes its settlement
+// transactions, which deleteDebt does in one go.
+async function confirmDeleteDebt(record) {
+  const payments = (record.payments || []).length;
+  const ok = await confirmSheet({
+    title: `Delete "${record.person}"?`,
+    message: payments > 0
+      ? `${payments} payment${payments === 1 ? '' : 's'} will be removed too, with ${payments === 1 ? 'its' : 'their'} account transaction${payments === 1 ? '' : 's'}.`
+      : 'This record has no payments.',
+    confirmText: 'Delete',
+  });
+  if (!ok) return false;
+  try {
+    await deleteDebt(record.id);
+  } catch (err) {
+    toast(err.message || 'Could not delete');
+    return false;
+  }
+  emitChanged();
+  toast('Record deleted');
+  return true;
+}
 
 function emitChanged() {
   document.dispatchEvent(new Event('cashbook:data-changed'));
@@ -44,10 +100,12 @@ function accountChipsHTML(accounts, selected) {
 }
 
 export function renderDebts(root, state) {
+  deactivateRow();
   const ui = state.debtsUi || (state.debtsUi = { kind: 'all', status: 'all', query: '', searchOpen: false });
   if (!['all', 'payable', 'receivable'].includes(ui.kind)) ui.kind = 'all';
   const today = todayStr();
   const records = state.debts || [];
+  const byId = new Map(records.map((r) => [r.id, r]));
   const summary = summarizeDebts(records);
   const sideLabel = ui.kind === 'all' ? 'records' : KIND_META[ui.kind].plural.toLowerCase();
   const rows = sortDebts(filterDebts(records, { kind: ui.kind, status: ui.status, query: ui.query, today }));
@@ -129,6 +187,7 @@ export function renderDebts(root, state) {
                 ${tag}
                 ${due.chip}
                 <span class="debt-amount ${settled ? 'settled' : record.kind}">Rs ${sign}${esc(formatNumber(amount))}</span>
+                <button type="button" class="debt-quick-delete" data-del-debt="1" aria-label="Delete record" tabindex="-1">${TRASH}</button>
               </li>`;
           }).join('')}
         </ul>`}
@@ -197,9 +256,58 @@ export function renderDebts(root, state) {
   root.querySelector('#debt-add-payable').addEventListener('click', () => openDebtForm({ kind: 'payable', state }));
   root.querySelector('#debt-add-receivable').addEventListener('click', () => openDebtForm({ kind: 'receivable', state }));
 
-  root.querySelectorAll('[data-debt-id]').forEach((row) => {
-    row.addEventListener('click', () => openDebtDetail(row.dataset.debtId, state));
-  });
+  // Long press a row to reveal its delete button, exactly like the cashbook
+  // history. A plain tap still opens the record.
+  root.onpointerdown = (e) => {
+    const row = e.target.closest('.debt-row');
+    if (!row || e.target.closest('[data-del-debt]')) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    pressStart = { x: e.clientX, y: e.clientY };
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => {
+      pressTimer = null;
+      activateRow(row);
+    }, HOLD_MS);
+  };
+
+  root.onpointermove = (e) => {
+    if (!pressTimer || !pressStart) return;
+    if (Math.hypot(e.clientX - pressStart.x, e.clientY - pressStart.y) > 10) {
+      clearTimeout(pressTimer);
+      pressTimer = null;
+    }
+  };
+
+  const endPress = () => {
+    clearTimeout(pressTimer);
+    pressTimer = null;
+    pressStart = null;
+  };
+  root.onpointerup = endPress;
+  root.onpointercancel = endPress;
+  root.onpointerleave = endPress;
+  root.oncontextmenu = (e) => {
+    if (e.target.closest('.debt-row')) e.preventDefault();
+  };
+
+  root.onclick = (e) => {
+    const row = e.target.closest('.debt-row');
+    if (!row) return;
+    const record = byId.get(row.dataset.debtId);
+    if (!record) return;
+    if (e.target.closest('[data-del-debt]')) {
+      e.stopPropagation();
+      deactivateRow();
+      confirmDeleteDebt(record);
+      return;
+    }
+    // The long press itself must not open the detail sheet.
+    if (record.id === suppress.id && Date.now() - suppress.at < 700) {
+      suppress.id = null;
+      return;
+    }
+    openDebtDetail(record.id, state);
+  };
 }
 
 // Add / edit form. `record` present means editing.
@@ -395,22 +503,8 @@ export async function openDebtDetail(id, state, preset = null) {
   });
 
   node.querySelector('#debt-delete').addEventListener('click', async () => {
-    const txs = payments.length;
-    const ok = await confirmSheet({
-      title: `Delete "${record.person}"?`,
-      message: txs > 0
-        ? `${txs} payment${txs === 1 ? '' : 's'} will be removed too, with ${txs === 1 ? 'its' : 'their'} account transaction${txs === 1 ? '' : 's'}.`
-        : 'This record has no payments.',
-      confirmText: 'Delete',
-    });
-    if (!ok) {
-      reopen();
-      return;
-    }
-    await deleteDebt(record.id);
-    closeSheet();
-    emitChanged();
-    toast('Record deleted');
+    const done = await confirmDeleteDebt(record);
+    if (!done) reopen();
   });
 
   node.querySelector('#debt-reminder-toggle').addEventListener('change', async (e) => {

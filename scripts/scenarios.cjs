@@ -834,11 +834,49 @@ const scenarios = {
       const partialShot = await send('Page.captureScreenshot', { format: 'png' });
       await sleep(150);
 
+      // Long press must reveal the row delete button (not select the text) and
+      // must not open the record; the confirm sheet must remove the row.
+      const hold = await evaluate(`(async () => {
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const target = [...document.querySelectorAll('.debt-row')]
+          .find(r => r.innerText.includes('Khurshaid'));
+        target.dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, pointerType: 'touch', clientX: 200, clientY: 400,
+        }));
+        await wait(650);
+        const trash = target.querySelector('.debt-quick-delete');
+        return {
+          revealed: target.classList.contains('long-pressed'),
+          trashVisible: trash ? getComputedStyle(trash).display !== 'none' : false,
+          sheetOpen: !document.querySelector('#sheet-backdrop').hidden,
+        };
+      })()`);
+      const holdShot = await send('Page.captureScreenshot', { format: 'png' });
+      await sleep(150);
+
+      const deletion = await evaluate(`(async () => {
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const before = document.querySelectorAll('.debt-row').length;
+        document.querySelector('.debt-row.long-pressed .debt-quick-delete').click();
+        await wait(300);
+        const confirmTitle = document.querySelector('#sheet .sheet-title')?.innerText;
+        document.querySelector('#sheet [data-act="ok"]').click();
+        await wait(450);
+        return {
+          before,
+          after: document.querySelectorAll('.debt-row').length,
+          gone: ![...document.querySelectorAll('.debt-row .debt-name')]
+            .some(n => n.innerText.includes('Khurshaid')),
+          confirmTitle,
+        };
+      })()`);
+
       return {
-        ...out, filters, partials,
+        ...out, filters, partials, hold, deletion,
         __files: [
           { name: 'screen-debts-duechips.png', base64: shot.data },
           { name: 'screen-debts-partials.png', base64: partialShot.data },
+          { name: 'screen-debts-hold.png', base64: holdShot.data },
         ],
         __dir: 'screens',
       };
