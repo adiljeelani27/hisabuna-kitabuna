@@ -16,7 +16,21 @@ html, body {
   overscroll-behavior: none;
 }
 
-body { min-height: 100dvh; }
+body {
+  min-height: 100dvh;
+  /* Native-ledger feel: no text selection or copy bubble anywhere. Text
+     fields opt back in below so editing still works. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+input,
+textarea,
+select,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
 
 button, input, select, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; }

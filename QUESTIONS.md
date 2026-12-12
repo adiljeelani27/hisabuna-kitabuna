@@ -150,3 +150,8 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     is income, otherwise expense) and from the name for unused ones (Salary,
     Business, Income... become income). A category already used by both sides keeps
     its old transactions; only new entries are limited to its side.
+29. **Text selection and PIN Cancel**: app text is not selectable, so a long
+    press anywhere (dashboard, L&R, reports) behaves like a native app and never
+    offers Copy/Share. Text fields keep normal editing. On the unlock PIN screen,
+    Cancel closes the app - it never unlocks. A browser preview cannot close its
+    tab, so there the PIN prompt simply reappears with a short note.

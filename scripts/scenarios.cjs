@@ -760,6 +760,12 @@ const scenarios = {
           },
           tabs: tabs(),
           allRows: rowsNow(),
+          // Long-press must not select text or open the Android copy bubble.
+          selection: {
+            body: getComputedStyle(document.body).userSelect,
+            card: getComputedStyle(document.querySelector('.debt-card .amount')).userSelect,
+            row: getComputedStyle(document.querySelector('.debt-row')).userSelect,
+          },
         };
 
         document.querySelector('[data-kind="payable"]').click();
@@ -1369,6 +1375,13 @@ const scenarios = {
         `document.querySelector('.key[data-key="${d}"]').click();`).join('');
 
       results.lockShown = await evaluate("!document.querySelector('#lock').hidden");
+      // Cancel must never let anyone past the lock. In the native shell it
+      // closes the app; the browser preview has nowhere to go, so the lock
+      // stays up with a short note.
+      await evaluate("document.querySelector('.key[data-key=\\\"cancel\\\"]').click()");
+      await sleep(250);
+      results.cancelStaysLocked = await evaluate("!document.querySelector('#lock').hidden");
+      results.cancelNote = await evaluate("document.querySelector('#lock-error').innerText");
       await evaluate(press('0000'));
       await sleep(300);
       results.wrongPin = await evaluate("document.querySelector('#lock-error').innerText");

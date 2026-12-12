@@ -200,8 +200,18 @@ async function lockApp() {
     if (!(await hasPin())) return;
     let error = '';
     while (true) {
-      const pin = await promptPin({ sub: 'Enter your PIN', error });
-      if (pin === null) break;
+      const pin = await promptPin({ sub: 'Enter your PIN', error, allowCancel: true });
+      if (pin === null) {
+        // Cancel on the open/lock screen must leave the app, never unlock it.
+        // In a browser preview there is nowhere to go, so stay locked.
+        const App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+        if (App && App.exitApp) {
+          App.exitApp();
+          return;
+        }
+        error = 'Enter your PIN to continue';
+        continue;
+      }
       if (await verifyPin(pin)) { unlockedAt = Date.now(); break; }
       error = 'Wrong PIN, try again';
     }
