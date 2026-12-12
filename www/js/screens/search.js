@@ -4,7 +4,7 @@
 import { resolveCategoryName, sortNewestFirst } from '../calc.js';
 import { withUsed } from '../accounts.js';
 import { debtInfo, statusLabel, sortDebts, dueLabel, todayStr } from '../debts.js';
-import { statusTag, dueState } from '../debt-view.js';
+import { dueState } from '../debt-view.js';
 import { formatNumber, formatDateShort } from '../format.js';
 import { esc, el, openSheet } from '../ui.js';
 import { openTransactionSheet } from './transaction.js';
@@ -114,16 +114,21 @@ export function openSearchSheet(state) {
     const debtHTML = debtRows.map((record) => {
       const info = debtInfo(record);
       const due = dueState(record, info, today);
+      const settled = info.status === 'settled';
+      const partial = info.status === 'partial';
+      const amount = settled ? info.amount : info.remaining;
+      const sign = settled ? '' : record.kind === 'payable' ? '-' : '+';
+      const tag = partial
+        ? '<span class="status partial">Partial</span>'
+        : settled
+          ? `<span class="status settled">${record.kind === 'payable' ? 'Paid' : 'Received'}</span>`
+          : '';
       return `
         <li class="debt-row" data-debt-id="${esc(record.id)}">
-          <div class="debt-main">
-            <div class="debt-name">${esc(record.person)} ${statusTag(record, info)}</div>
-            <div class="debt-meta"><span class="debt-due-text">${esc(due.text)}</span>${due.chip}</div>
-          </div>
-          <div class="debt-money">
-            <div class="rem ${info.remaining === 0 ? 'settled' : ''}">Rs ${esc(formatNumber(info.remaining === 0 ? info.amount : info.remaining))}</div>
-            <div class="of ${record.kind}">${record.kind}</div>
-          </div>
+          <span class="debt-name">${esc(record.person)}</span>
+          ${tag}
+          ${due.chip}
+          <span class="debt-amount ${settled ? 'settled' : record.kind}">Rs ${sign}${esc(formatNumber(amount))}</span>
         </li>`;
     }).join('');
 

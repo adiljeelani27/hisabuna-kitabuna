@@ -737,13 +737,17 @@ const scenarios = {
         };
         const rowsNow = () => [...document.querySelectorAll('.debt-row')].map((r) => {
           const chip = r.querySelector('.due-chip');
+          const status = r.querySelector('.status');
+          const amount = r.querySelector('.debt-amount');
           return {
             name: r.querySelector('.debt-name').innerText.replace(/\\s+/g, ' ').trim(),
-            due: r.querySelector('.debt-due-text').innerText.trim(),
+            status: status ? status.innerText.trim() : null,
             chip: chip ? chip.innerText.trim() : null,
             soon: chip ? chip.classList.contains('soon') : false,
             chipBg: chip ? getComputedStyle(chip).backgroundColor : null,
-            moneyLabel: r.querySelector('.debt-money .of').innerText.trim(),
+            amount: amount.innerText.trim(),
+            amountColor: getComputedStyle(amount).color,
+            lines: Math.round(r.getBoundingClientRect().height),
           };
         });
         const tabs = () => [...document.querySelectorAll('.debt-tabs .tab')].map(t => t.innerText.trim());
@@ -793,7 +797,7 @@ const scenarios = {
         const all = count();
         const tabsAfter = tabs();
         const settledLabel = [...document.querySelectorAll('.debt-row')]
-          .find(r => r.innerText.includes('Anas'))?.querySelector('.debt-money .of').innerText.trim();
+          .find(r => r.innerText.includes('Anas'))?.querySelector('.status').innerText.trim();
         document.querySelector('[data-filter="settled"]').click();
         await wait(250);
         const completed = [...document.querySelectorAll('.debt-row .debt-name')]
@@ -801,9 +805,41 @@ const scenarios = {
         return { all, tabsAfter, settledLabel, completed };
       })()`);
 
+      // Partial payment with a due chip: the "Partial" tag, the chip and the
+      // amount must all stay on the same single row.
+      const partials = await evaluate(`(async () => {
+        const store = await import('./js/debt-store.js');
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const pads = (n) => String(n).padStart(2, '0');
+        const d = new Date();
+        const today = d.getFullYear() + '-' + pads(d.getMonth() + 1) + '-' + pads(d.getDate());
+        const lala = (await store.listDebts()).find(r => r.person === 'Lala');
+        await store.recordSettlement(lala.id, { amount: 400, account: 'Cash', date: today });
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await wait(350);
+        document.querySelector('[data-filter="all"]').click();
+        await wait(300);
+        return [...document.querySelectorAll('.debt-row')].map((r) => {
+          const chip = r.querySelector('.due-chip');
+          const status = r.querySelector('.status');
+          return {
+            name: r.querySelector('.debt-name').innerText.trim(),
+            status: status ? status.innerText.trim() : null,
+            chip: chip ? chip.innerText.trim() : null,
+            amount: r.querySelector('.debt-amount').innerText.trim(),
+            height: Math.round(r.getBoundingClientRect().height),
+          };
+        });
+      })()`);
+      const partialShot = await send('Page.captureScreenshot', { format: 'png' });
+      await sleep(150);
+
       return {
-        ...out, filters,
-        __files: [{ name: 'screen-debts-duechips.png', base64: shot.data }],
+        ...out, filters, partials,
+        __files: [
+          { name: 'screen-debts-duechips.png', base64: shot.data },
+          { name: 'screen-debts-partials.png', base64: partialShot.data },
+        ],
         __dir: 'screens',
       };
     },

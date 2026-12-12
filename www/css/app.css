@@ -709,32 +709,37 @@ input.debt-search:focus { border-color: var(--focus); outline: none; }
 .debt-filter .chip { flex: none; white-space: nowrap; padding: 7px 13px; font-size: 13px; }
 
 .debt-list { list-style: none; margin: 0; padding: 0; }
+/* One line per record: name, status/overdue chips, then the money. Long names
+   ellipsize instead of pushing the chips or the amount off the row. */
 .debt-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 0;
+  gap: 8px;
+  padding: 15px 0;
   border-bottom: 1px solid var(--line-soft);
   cursor: pointer;
 }
-.debt-main { flex: 1; min-width: 0; }
 .debt-name {
-  font-size: 19px;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 18px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.debt-meta {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 4px;
-  min-width: 0;
-  font-size: 13px;
-  color: var(--ink-soft);
+.debt-row .status { flex: none; margin-left: 0; }
+.debt-row .due-chip { flex: none; }
+.debt-amount {
+  margin-left: auto;
+  flex: none;
+  font-size: 18px;
+  font-weight: 600;
+  white-space: nowrap;
 }
-.debt-due-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.debt-amount.payable { color: var(--red); }
+.debt-amount.receivable { color: var(--green); }
+.debt-amount.settled { color: var(--ink); }
 .due-chip {
   flex: none;
   padding: 2px 7px;
@@ -752,12 +757,6 @@ input.debt-search:focus { border-color: var(--focus); outline: none; }
   border-color: var(--red-btn);
   color: var(--on-btn);
 }
-.debt-money { text-align: right; flex: none; }
-.debt-money .rem { font-size: 19px; font-weight: 600; }
-.debt-money .rem.settled { color: var(--green); }
-.debt-money .of { font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
-.debt-money .of.payable { color: var(--red); }
-.debt-money .of.receivable { color: var(--green); }
 
 /* Search & filter results are grouped by ledger, so the same row styles work
    for both lists. The previous list ends with a hairline, so the head only

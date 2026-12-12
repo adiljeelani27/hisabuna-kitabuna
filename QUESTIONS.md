@@ -124,10 +124,13 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     count. The tabs are All, Payables and Receivables: All mixes both sides in one
     due-date order and marks each row's amount as "payable" or "receivable", while a
     side tab shows only that ledger. The bottom bar always has two buttons, "- Payable"
-    and "+ Receivable", like Income/Expense. Each row's second line is "Due 13 Dec"
-    plus a day chip: three days or fewer (today and overdue included) fills the chip
-    red, further out stays outlined, and a record without a due date just says
-    "No due date". The summary amount is the sum of remaining amounts, not the
+    and "+ Receivable", like Income/Expense. Each row is one line: the name, a short
+    status tag only when the record is partial or completed, the due-day chip, then
+    the amount. The amount carries the side (- payable in red, + receivable in green),
+    and a completed row shows its original amount in ink with a "Paid"/"Received"
+    tag. The day chip is red when the due date is three days away or less (today and
+    overdue included) and outlined further out; a record without a due date simply
+    has no chip. The summary amount is the sum of remaining amounts, not the
     original totals. There is no separate "Outstanding" filter: All already shows
     every record, partial ones included, and Completed isolates the settled ones.
 27. **Drawer order**: Dashboard first, then the two ledgers under it, then
