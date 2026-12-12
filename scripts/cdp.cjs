@@ -79,6 +79,10 @@ async function main() {
     await send('Network.enable');
     await send('Log.enable');
     await send('Page.enable');
+    // Scenario exports are captured in memory; never let the headless browser
+    // drop copies into the developer's Downloads folder.
+    try { await send('Browser.setDownloadBehavior', { behavior: 'deny' }); }
+    catch { await send('Page.setDownloadBehavior', { behavior: 'deny' }); }
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scenario.colorScheme || 'light' }] });
 

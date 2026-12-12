@@ -36,8 +36,11 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     Accounts (SUMIF formulas that stay live when you edit the data).
 11. **PDF export** uses Helvetica because only Jost woff2 is available and jsPDF
     needs TTF to embed a custom font (the prompt allowed this fallback).
-12. **Backup/restore** uses the native file share on Android (Filesystem + Share)
-    and a normal file download/picker in a browser.
+12. **Backup/restore** saves straight into the phone's Downloads folder on Android
+    through a small native `FileSaver` plugin (MediaStore.Downloads on Android 10+,
+    public Downloads on older versions). No share sheet opens. In a browser it is a
+    normal file download, and restore still uses a file picker. PDF and Excel
+    exports use the same Downloads path.
 13. **Bottom action buttons**: INCOME opens the form in income mode, EXPENSE in
     expense mode; there is no second type switch inside the form - a big bar in the
     dashboard's green/red shows the type instead. The type cannot be changed when

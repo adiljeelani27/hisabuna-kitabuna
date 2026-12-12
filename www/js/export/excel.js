@@ -125,6 +125,6 @@ export async function exportExcel(state) {
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
-  await saveFile({ fileName: exportFileName('report', 'xlsx'), blob });
-  toast('Excel file ready');
+  const saved = await saveFile({ fileName: exportFileName('report', 'xlsx'), blob });
+  toast(saved.where === 'downloads' ? 'Excel saved to Downloads' : 'Excel file ready');
 }

@@ -80,17 +80,21 @@ export async function exportPDF(state) {
   doc.setFont('helvetica', 'normal');
 
   // transactions table
+  const moneyHead = (text) => ({ content: text, styles: { halign: 'right' } });
+  const moneyFoot = (value) => ({ content: formatNumber(value), styles: { halign: 'right' } });
   doc.autoTable({
     startY: boxY + boxH + 28,
     margin: { left: margin, right: margin },
-    head: [['Date', 'Category', 'Account', 'In', 'Out']],
+    // In/Out headings and totals share the amounts' right edge, so every value
+    // sits directly under its heading.
+    head: [['Date', 'Category', 'Account', moneyHead('In'), moneyHead('Out')]],
     body: rows.length === 0
       ? [['-', 'No transactions in this period', '', '', '']]
       : rows.map((r) => [r.date, r.category, r.account, r.in ? formatNumber(r.in) : '', r.out ? formatNumber(r.out) : '']),
     foot: [[
       { content: 'TOTAL', colSpan: 3 },
-      { content: formatNumber(totals.in) },
-      { content: formatNumber(totals.out) },
+      moneyFoot(totals.in),
+      moneyFoot(totals.out),
     ]],
     styles: {
       font: 'helvetica', fontSize: 9, textColor: INK,
@@ -132,6 +136,6 @@ export async function exportPDF(state) {
     margin, doc.internal.pageSize.getHeight() - 24);
 
   const blob = doc.output('blob');
-  await saveFile({ fileName: exportFileName('report', 'pdf'), blob });
-  toast('PDF ready');
+  const saved = await saveFile({ fileName: exportFileName('report', 'pdf'), blob });
+  toast(saved.where === 'downloads' ? 'PDF saved to Downloads' : 'PDF ready');
 }

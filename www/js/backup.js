@@ -25,8 +25,8 @@ export async function exportBackup() {
     },
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  await saveFile({ fileName: `Cashbook-backup-${stamp()}.json`, blob });
-  toast('Backup ready');
+  const saved = await saveFile({ fileName: `Cashbook-backup-${stamp()}.json`, blob });
+  toast(saved.where === 'downloads' ? 'Backup saved to Downloads' : 'Backup ready');
 }
 
 // Throws a readable error when the file is not a valid Cashbook backup.

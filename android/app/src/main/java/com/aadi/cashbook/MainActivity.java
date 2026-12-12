@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         // Registered before the bridge loads so notification taps work on a
         // cold start as well as while the app is running.
         registerPlugin(RemindersPlugin.class);
+        registerPlugin(FileSaverPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

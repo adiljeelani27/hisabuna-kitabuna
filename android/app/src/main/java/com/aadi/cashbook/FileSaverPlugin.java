@@ -1,0 +1,131 @@
+package com.aadi.cashbook;
+
+import android.Manifest;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+
+// Writes an exported PDF/Excel/backup straight into the phone's public
+// Downloads folder, without opening the share sheet. Android 10+ goes through
+// MediaStore.Downloads (no storage permission needed); older versions write the
+// file directly after asking for WRITE_EXTERNAL_STORAGE.
+@CapacitorPlugin(
+        name = "FileSaver",
+        permissions = {
+                @Permission(alias = "storage", strings = { Manifest.permission.WRITE_EXTERNAL_STORAGE })
+        })
+public class FileSaverPlugin extends Plugin {
+
+    @PluginMethod
+    public void saveToDownloads(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                && getPermissionState("storage") != PermissionState.GRANTED) {
+            requestPermissionForAlias("storage", call, "storageCallback");
+            return;
+        }
+        writeFile(call);
+    }
+
+    @PermissionCallback
+    private void storageCallback(PluginCall call) {
+        if (getPermissionState("storage") == PermissionState.GRANTED) writeFile(call);
+        else call.reject("Storage permission is needed to save to Downloads");
+    }
+
+    private void writeFile(PluginCall call) {
+        String fileName = call.getString("fileName");
+        String base64 = call.getString("base64");
+        String mimeType = call.getString("mimeType", "application/octet-stream");
+        if (fileName == null || fileName.isEmpty() || base64 == null) {
+            call.reject("Missing file name or data");
+            return;
+        }
+
+        Uri uri = null;
+        try {
+            byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+            ContentResolver resolver = getContext().getContentResolver();
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
+                values.put(MediaStore.Downloads.MIME_TYPE, mimeType);
+                values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                values.put(MediaStore.Downloads.IS_PENDING, 1);
+                uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (uri == null) throw new Exception("Could not create the file");
+
+                try (OutputStream out = resolver.openOutputStream(uri)) {
+                    if (out == null) throw new Exception("Could not open the file");
+                    out.write(bytes);
+                }
+
+                values.clear();
+                values.put(MediaStore.Downloads.IS_PENDING, 0);
+                resolver.update(uri, values, null, null);
+            } else {
+                File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                if (!dir.exists() && !dir.mkdirs()) throw new Exception("Could not open Downloads");
+                File file = uniqueFile(dir, fileName);
+                try (FileOutputStream out = new FileOutputStream(file)) {
+                    out.write(bytes);
+                }
+                uri = Uri.fromFile(file);
+            }
+
+            JSObject result = new JSObject();
+            result.put("uri", uri.toString());
+            result.put("fileName", displayName(resolver, uri, fileName));
+            call.resolve(result);
+        } catch (Exception e) {
+            if (uri != null) {
+                try { getContext().getContentResolver().delete(uri, null, null); } catch (Exception ignored) { }
+            }
+            call.reject("Could not save to Downloads: " + e.getMessage(), e);
+        }
+    }
+
+    // MediaStore renames a duplicate to "name (1).ext"; return what it actually
+    // wrote so the toast can show the right name.
+    private String displayName(ContentResolver resolver, Uri uri, String fallback) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return fallback;
+        try (Cursor cursor = resolver.query(uri, new String[] { MediaStore.Downloads.DISPLAY_NAME }, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                String name = cursor.getString(0);
+                if (name != null && !name.isEmpty()) return name;
+            }
+        } catch (Exception ignored) { }
+        return fallback;
+    }
+
+    private File uniqueFile(File dir, String fileName) {
+        File file = new File(dir, fileName);
+        if (!file.exists()) return file;
+        int dot = fileName.lastIndexOf('.');
+        String base = dot > 0 ? fileName.substring(0, dot) : fileName;
+        String ext = dot > 0 ? fileName.substring(dot) : "";
+        for (int i = 1; i < 1000; i++) {
+            file = new File(dir, base + " (" + i + ")" + ext);
+            if (!file.exists()) return file;
+        }
+        return new File(dir, base + "-" + System.currentTimeMillis() + ext);
+    }
+}
