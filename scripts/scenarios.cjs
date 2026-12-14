@@ -444,7 +444,20 @@ const scenarios = {
         await new Promise(r => setTimeout(r, 350));
         return {
           links,
-          title: document.querySelector('#screen-debts .page-title')?.innerText,
+          title: document.querySelector('#screen-debts .balance-head .caps')?.innerText,
+          titleRight: document.querySelectorAll('#screen-debts .balance-head .caps')[1]?.innerText,
+          header: (() => {
+            const t = document.querySelector('#header-title');
+            const s = document.querySelector('#header-title-text');
+            const size = parseFloat(getComputedStyle(t).fontSize);
+            return {
+              text: s.textContent,
+              size,
+              wrap: t.classList.contains('header-title-wrap'),
+              lines: Math.round(s.getBoundingClientRect().height / (size * 1.05)),
+              clipped: s.scrollWidth > s.clientWidth,
+            };
+          })(),
           dashboardHidden: document.querySelector('#screen-dashboard').hidden,
           actionBarGone: document.querySelector('#action-bar').hidden,
           filterTops: [...document.querySelectorAll('.debt-filter .chip')]
@@ -731,6 +744,7 @@ const scenarios = {
           return {
             bg: getComputedStyle(c).backgroundColor,
             color: getComputedStyle(c).color,
+            height: Math.round(c.getBoundingClientRect().height),
             amount: c.querySelector('.amount').innerText.replace(/\\s+/g, ' ').trim(),
             sub: c.querySelector('.sub').innerText.trim(),
           };

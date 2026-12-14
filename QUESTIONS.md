@@ -165,3 +165,11 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     is capped per day so reopening the app cannot add extra reminders. Settings
     shows today's status and a Mark saved button. Like due-date reminders, this
     is Android-only; the browser preview just stores the choice.
+31. **Liabilities & Receivables matches the cashbook layout**: the big "Money
+    owed" heading became the small bold uppercase row (Money owed / All time),
+    the summary cards use the cashbook card height (168px), and each record row
+    now has a large name, a small grey subtitle with the record date, the
+    status/due chips and a plain signed amount (no "Rs" in rows; the cards keep
+    it). Long section names such as "Liabilities & Receivables" wrap onto a
+    second line at the cashbook title size instead of shrinking to a thin
+    17px line. The cashbook screen itself was not changed.

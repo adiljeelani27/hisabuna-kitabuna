@@ -54,8 +54,13 @@ function applyBrand() {
   const title = $('#header-title');
   const name = sectionName(state);
   $('#header-title-text').textContent = name;
-  // long names shrink so they never collide with the two header icons
-  title.style.fontSize = name.length > 20 ? '17px' : name.length > 14 ? '22px' : name.length > 10 ? '26px' : '';
+  // Long names get a second line at the cashbook title size instead of
+  // shrinking to a thin 17px line; only very long custom names still shrink.
+  const wrap = name.length > 20 && name.length <= 30;
+  title.classList.toggle('header-title-wrap', wrap);
+  title.style.fontSize = name.length > 30 ? '16px'
+    : name.length > 14 ? '22px'
+      : name.length > 10 ? '26px' : '';
   $('#drawer-brand').textContent = APP_NAME;
   $('#drawer-cashbook').textContent = state.appName || DEFAULT_CASHBOOK_NAME;
   $('#drawer-debts').textContent = state.debtsName;

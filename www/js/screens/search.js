@@ -125,10 +125,15 @@ export function openSearchSheet(state) {
           : '';
       return `
         <li class="debt-row" data-debt-id="${esc(record.id)}">
-          <span class="debt-name">${esc(record.person)}</span>
-          ${tag}
-          ${due.chip}
-          <span class="debt-amount ${settled ? 'settled' : record.kind}">Rs ${sign}${esc(formatNumber(amount))}</span>
+          <div class="debt-main">
+            <div class="debt-name">${esc(record.person)}</div>
+            <div class="debt-sub">
+              <span class="debt-date">${record.date ? esc(formatDateShort(record.date)) : ''}</span>
+              ${tag}
+              ${due.chip}
+            </div>
+          </div>
+          <div class="debt-amount ${settled ? 'settled' : record.kind}">${sign}${esc(formatNumber(amount))}</div>
         </li>`;
     }).join('');
 

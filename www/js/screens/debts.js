@@ -123,7 +123,10 @@ export function renderDebts(root, state) {
   };
 
   root.innerHTML = `
-    <h1 class="page-title">Money owed</h1>
+    <div class="row-between balance-head">
+      <span class="caps">Money owed</span>
+      <span class="caps">All time</span>
+    </div>
 
     <div class="debt-summary">
       ${card('payable')}
@@ -169,9 +172,9 @@ export function renderDebts(root, state) {
           ${rows.map((record) => {
             const info = debtInfo(record);
             const due = dueState(record, info, today);
-            // One line per record: name, short status, due chip, then the money.
-            // The side is carried by the amount's colour and sign, so no second
-            // "payable/receivable" line is needed.
+            // Same shape as a cashbook row: big name, small grey subtitle, then
+            // the money. The date, status and due chip share the subtitle; the
+            // side is carried by the amount's colour and sign.
             const settled = info.status === 'settled';
             const partial = info.status === 'partial';
             const amount = settled ? info.amount : info.remaining;
@@ -183,10 +186,15 @@ export function renderDebts(root, state) {
                 : '';
             return `
               <li class="debt-row" data-debt-id="${esc(record.id)}">
-                <span class="debt-name">${esc(record.person)}</span>
-                ${tag}
-                ${due.chip}
-                <span class="debt-amount ${settled ? 'settled' : record.kind}">Rs ${sign}${esc(formatNumber(amount))}</span>
+                <div class="debt-main">
+                  <div class="debt-name">${esc(record.person)}</div>
+                  <div class="debt-sub">
+                    <span class="debt-date">${record.date ? esc(formatDateShort(record.date)) : ''}</span>
+                    ${tag}
+                    ${due.chip}
+                  </div>
+                </div>
+                <div class="debt-amount ${settled ? 'settled' : record.kind}">${sign}${esc(formatNumber(amount))}</div>
                 <button type="button" class="debt-quick-delete" data-del-debt="1" aria-label="Delete record" tabindex="-1">${TRASH}</button>
               </li>`;
           }).join('')}

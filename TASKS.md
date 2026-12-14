@@ -37,6 +37,10 @@ Build order. Tick an item only after its tests pass and it is committed.
 - [ ] 17. On-device check of the daily check-in (set a near time, confirm the
       notification, "Yes, saved", and the two hourly repeats) - same phone
       session as item 15.
+- [x] 18. Liabilities & Receivables visual parity with the cashbook (small caps
+      section row, 168px summary cards, name + grey date subtitle + plain
+      signed amount rows, no HISTORY/NET row, two-line header for the long
+      default section name; cashbook screen untouched)
 
 ## Release
 - [x] Debug APK -> release/Cashbook-debug.apk
