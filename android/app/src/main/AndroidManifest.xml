@@ -39,6 +39,14 @@
             android:exported="false" />
 
         <receiver
+            android:name=".CheckinReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".CheckinActionReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".BootReceiver"
             android:enabled="true"
             android:exported="true">

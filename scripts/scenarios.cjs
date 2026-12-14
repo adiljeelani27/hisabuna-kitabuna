@@ -1472,6 +1472,160 @@ const scenarios = {
       })()`);
     },
   },
+
+  // Daily check-in settings (time, on/off, today's status). The Android plugin
+  // is absent in the browser, so the scheduling calls must no-op cleanly and
+  // the section must say it is Android-only.
+  checkin: {
+    colorScheme: 'light',
+    async run({ evaluate, send }) {
+      const out = {};
+      out.boot = await evaluate(`(async () => {
+        for (let i = 0; i < 40; i++) {
+          if (document.documentElement.dataset.ready === '1') return 'ready';
+          await new Promise(r => setTimeout(r, 100));
+        }
+        return 'not-ready';
+      })()`);
+
+      out.module = await evaluate(`(async () => {
+        const c = await import('./js/checkin.js');
+        const settings = await c.getCheckinSettings();
+        const synced = await c.reconcileCheckin();
+        return {
+          supported: c.checkinSupported(),
+          settings,
+          synced,
+          labels: ['18:00', '00:15', '12:00', '23:59'].map(c.formatCheckinTime),
+        };
+      })()`);
+
+      out.ui = await evaluate(`(async () => {
+        document.querySelector('#btn-menu').click();
+        await new Promise(r => setTimeout(r, 120));
+        document.querySelector('[data-nav="settings"]').click();
+        await new Promise(r => setTimeout(r, 350));
+        const screen = document.querySelector('#screen-settings');
+        const row = document.querySelector('#checkin-enabled')?.closest('.list-row');
+        const today = [...screen.querySelectorAll('.list-title')]
+          .find(n => n.innerText === 'Today')?.closest('.list-row');
+        return {
+          section: [...screen.querySelectorAll('.caps-sm')].some(n => n.textContent.trim() === 'Daily check-in'),
+          rowText: row?.innerText || '',
+          checked: document.querySelector('#checkin-enabled')?.checked,
+          disabled: document.querySelector('#checkin-enabled')?.disabled,
+          timeInput: Boolean(document.querySelector('#checkin-time')),
+          today: today?.querySelector('.list-sub')?.innerText || '',
+          markButton: Boolean(document.querySelector('#checkin-mark')),
+          note: [...screen.querySelectorAll('.list-sub')]
+            .map(n => n.innerText)
+            .find(t => t.includes('Android app only') || t.includes('hourly up to 3 times')) || '',
+        };
+      })()`);
+
+      out.toggle = await evaluate(`(async () => {
+        const c = await import('./js/checkin.js');
+        const off = document.querySelector('#checkin-enabled');
+        off.checked = false;
+        off.dispatchEvent(new Event('change', { bubbles: true }));
+        await new Promise(r => setTimeout(r, 450));
+        const savedOff = await c.getCheckinSettings();
+        const renderedOff = document.querySelector('#checkin-enabled')?.checked;
+        const on = document.querySelector('#checkin-enabled');
+        on.checked = true;
+        on.dispatchEvent(new Event('change', { bubbles: true }));
+        await new Promise(r => setTimeout(r, 450));
+        const savedOn = await c.getCheckinSettings();
+        return {
+          savedOff: savedOff.enabled,
+          renderedOff,
+          savedOn: savedOn.enabled,
+          renderedOn: document.querySelector('#checkin-enabled')?.checked,
+        };
+      })()`);
+
+      out.time = await evaluate(`(async () => {
+        const c = await import('./js/checkin.js');
+        await c.saveCheckinSettings({ time: '19:30' });
+        const stored = await c.getCheckinSettings();
+        await c.saveCheckinSettings({ time: c.CHECKIN_DEFAULTS.time });
+        return { stored: stored.time, label: c.formatCheckinTime(stored.time) };
+      })()`);
+
+      out.webNoops = await evaluate(`(async () => {
+        const c = await import('./js/checkin.js');
+        const prompt = await c.openCheckinPrompt({ date: '2026-12-14' });
+        let markError = '';
+        try { await c.markCheckinSaved('2026-12-14'); } catch (err) { markError = err.message; }
+        return { prompt, markError, launch: await c.launchCheckinDate() };
+      })()`);
+
+      // Exercise the in-app sheet with a fake native plugin: the title, the two
+      // answers and the "Yes, saved" path must work without the Android shell.
+      out.promptSheet = await evaluate(`(async () => {
+        const c = await import('./js/checkin.js');
+        const previous = window.Capacitor;
+        let marked = '';
+        window.Capacitor = { Plugins: { DailyCheckin: {
+          status: async () => ({ saved: false, savedDate: '', savedAt: 0, pending: 2 }),
+          markSaved: async ({ date }) => {
+            marked = date;
+            return { saved: true, savedDate: date, savedAt: Date.now(), pending: 0 };
+          },
+          configure: async () => ({ scheduled: 0 }),
+        } } };
+        const shown = await c.openCheckinPrompt({ date: '2026-12-14' });
+        await new Promise(r => setTimeout(r, 120));
+        const title = document.querySelector('#sheet .sheet-title')?.innerText || '';
+        const actions = [...document.querySelectorAll('#sheet [data-act]')].map(b => b.innerText);
+        document.querySelector('#sheet [data-act="saved"]').click();
+        await new Promise(r => setTimeout(r, 300));
+        const closed = document.querySelector('#sheet-backdrop').hidden;
+        if (previous) window.Capacitor = previous; else delete window.Capacitor;
+        return { shown, title, actions, marked, closed };
+      })()`);
+
+      // With a native-like saved status the section shows the time and hides
+      // the Mark saved button; the time input appears only when supported.
+      out.savedStatus = await evaluate(`(async () => {
+        const previous = window.Capacitor;
+        window.Capacitor = { Plugins: { DailyCheckin: {
+          status: async () => ({
+            saved: true, savedDate: '2026-12-14',
+            savedAt: new Date(2026, 11, 14, 18, 5).getTime(), pending: 0,
+          }),
+          markSaved: async ({ date }) => ({ saved: true, savedDate: date, savedAt: Date.now(), pending: 0 }),
+          configure: async () => ({ scheduled: 42 }),
+        } } };
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await new Promise(r => setTimeout(r, 700));
+        const screen = document.querySelector('#screen-settings');
+        const today = [...screen.querySelectorAll('.list-title')]
+          .find(n => n.innerText === 'Today')?.closest('.list-row');
+        const result = {
+          today: today?.querySelector('.list-sub')?.innerText || '',
+          markButton: Boolean(document.querySelector('#checkin-mark')),
+          timeInput: document.querySelector('#checkin-time')?.value || null,
+          disabled: document.querySelector('#checkin-enabled')?.disabled,
+          note: [...screen.querySelectorAll('.list-sub')]
+            .map(n => n.innerText)
+            .find(t => t.includes('hourly up to 3 times')) || '',
+        };
+        if (previous) window.Capacitor = previous; else delete window.Capacitor;
+        return result;
+      })()`);
+
+      await new Promise((r) => setTimeout(r, 2400));
+      await evaluate(`document.querySelector('#checkin-enabled')?.closest('.list-row')?.scrollIntoView({ block: 'center' })`);
+      await new Promise((r) => setTimeout(r, 250));
+      const shot = await send('Page.captureScreenshot', { format: 'png' });
+      return {
+        ...out,
+        __files: [{ name: 'screen-settings-checkin.png', base64: shot.data }],
+        __dir: 'screens',
+      };
+    },
+  },
 };
 
 module.exports = { scenarios };

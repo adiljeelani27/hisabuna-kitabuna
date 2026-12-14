@@ -11,6 +11,10 @@ import {
   getReminderSettings, saveReminderSettings, reconcileReminders,
   remindersSupported, notificationPermission, askNotificationPermission, sendTestReminder,
 } from '../reminders.js';
+import {
+  getCheckinSettings, saveCheckinSettings, reconcileCheckin, checkinSupported,
+  getCheckinStatus, markCheckinSaved, formatCheckinTime,
+} from '../checkin.js';
 
 export async function renderSettings(root, state) {
   const pinOn = await hasPin();
@@ -22,6 +26,19 @@ export async function renderSettings(root, state) {
     : permission === 'denied' ? 'Blocked · open Android app settings'
     : permission === 'unavailable' ? 'Available in the Android app only'
     : 'Not asked yet';
+
+  const checkin = await getCheckinSettings();
+  const checkinOn = checkinSupported();
+  const checkinStatus = checkinOn
+    ? await getCheckinStatus()
+    : { saved: false, savedAt: 0 };
+  const checkinSavedAt = checkinStatus.saved && checkinStatus.savedAt
+    ? new Date(checkinStatus.savedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+    : '';
+  const checkinStatusText = !checkinOn ? 'Available in the Android app only'
+    : checkinStatus.saved ? `Saved today${checkinSavedAt ? ` at ${checkinSavedAt}` : ''}`
+    : !checkin.enabled ? 'Off'
+    : 'Not confirmed yet';
 
   root.innerHTML = `
     <h1 class="page-title">Settings</h1>
@@ -94,6 +111,30 @@ export async function renderSettings(root, state) {
       </li>` : ''}
     </ul>
     <p class="list-sub" style="margin:8px 0 0">Reminders fire at the time above on the due date, then daily while overdue. Android may delay them in battery saver.</p>
+
+    <div class="caps-sm" style="margin:26px 0 8px">Daily check-in</div>
+    <ul class="list">
+      <li class="list-row">
+        <div class="grow">
+          <div class="list-title">Daily check-in</div>
+          <div class="list-sub">Ask me if today's transactions are saved</div>
+        </div>
+        ${checkinOn ? `<input type="time" class="time-input" id="checkin-time" value="${esc(checkin.time)}">` : ''}
+        <input type="checkbox" class="switch-check" id="checkin-enabled" ${checkin.enabled ? 'checked' : ''} ${checkinOn ? '' : 'disabled'}>
+      </li>
+      <li class="list-row">
+        <div class="grow">
+          <div class="list-title">Today</div>
+          <div class="list-sub">${esc(checkinStatusText)}</div>
+        </div>
+        ${checkinOn && checkin.enabled && !checkinStatus.saved ? '<button class="btn btn-ghost" style="height:40px;padding:0 16px" id="checkin-mark">Mark saved</button>' : ''}
+      </li>
+    </ul>
+    <p class="list-sub" style="margin:8px 0 0">${checkinOn
+      ? checkin.enabled
+        ? `A reminder at ${esc(formatCheckinTime(checkin.time))}, then hourly up to 3 times, until you tap Yes, saved. Android may delay it in battery saver.`
+        : `Daily check-in is off. Saved time: ${esc(formatCheckinTime(checkin.time))}.`
+      : 'Available in the Android app only.'}</p>
 
     <div class="caps-sm" style="margin:26px 0 8px">Security</div>
     <ul class="list">
@@ -229,6 +270,33 @@ export async function renderSettings(root, state) {
       toast('Test reminder in 1 minute');
     } catch (err) {
       toast(err.message || 'Could not schedule');
+    }
+  });
+
+  root.querySelector('#checkin-enabled')?.addEventListener('change', async (e) => {
+    const enabled = e.target.checked;
+    await saveCheckinSettings({ enabled });
+    await reconcileCheckin();
+    toast(enabled ? 'Daily check-in on' : 'Daily check-in off');
+    renderSettings(root, state);
+  });
+
+  root.querySelector('#checkin-time')?.addEventListener('change', async (e) => {
+    if (!e.target.value) return;
+    const time = e.target.value;
+    await saveCheckinSettings({ time });
+    await reconcileCheckin();
+    toast(`Check-in at ${formatCheckinTime(time)}`);
+    renderSettings(root, state);
+  });
+
+  root.querySelector('#checkin-mark')?.addEventListener('click', async () => {
+    try {
+      await markCheckinSaved();
+      toast('Marked saved for today');
+      renderSettings(root, state);
+    } catch (err) {
+      toast(err.message || 'Could not mark saved');
     }
   });
 

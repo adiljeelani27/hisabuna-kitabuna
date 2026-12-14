@@ -4,6 +4,9 @@ import { init, getAll, listCategories, getSetting, setSetting } from './db.js';
 import { listAccounts } from './accounts.js';
 import { listDebts } from './debt-store.js';
 import { reconcileReminders, launchRecordId, onReminderTap } from './reminders.js';
+import {
+  reconcileCheckin, launchCheckinDate, onCheckinTap, openCheckinPrompt, getCheckinStatus,
+} from './checkin.js';
 import { $, closeSheet, el, esc, toast } from './ui.js';
 import { applyTheme } from './theme.js';
 import { APP_NAME, DEFAULT_CASHBOOK_NAME, DEFAULT_DEBTS_NAME, sectionName } from './brand.js';
@@ -166,6 +169,8 @@ async function refresh() {
   render();
   // Keep due-date alarms in step with today's dates and outstanding amounts.
   reconcileReminders().catch(() => {});
+  // Re-arm the daily check-in from the saved time (safe to call repeatedly).
+  reconcileCheckin().catch(() => {});
 }
 
 function showScreen(name) {
@@ -190,6 +195,35 @@ let locking = false;
 // the PIN screen closes; a short grace stops them from opening it again.
 let unlockedAt = 0;
 const UNLOCK_GRACE_MS = 3000;
+
+// Check-in taps are held until the app is actually visible and unlocked, so
+// the question never appears behind the PIN screen.
+let pendingCheckinDate = null;
+
+async function showCheckinIfNeeded(date) {
+  if (!date) return;
+  if (locking || document.visibilityState !== 'visible' || !$('#lock').hidden) {
+    pendingCheckinDate = date;
+    return;
+  }
+  const status = await getCheckinStatus();
+  if (status.savedDate === date) return;
+  await openCheckinPrompt({
+    date,
+    onSaved: () => { document.dispatchEvent(new Event('cashbook:data-changed')); },
+  });
+}
+
+function queueCheckin(date) {
+  showCheckinIfNeeded(date).catch(() => {});
+}
+
+function flushPendingCheckin() {
+  if (!pendingCheckinDate) return;
+  const date = pendingCheckinDate;
+  pendingCheckinDate = null;
+  showCheckinIfNeeded(date).catch(() => {});
+}
 
 async function lockApp() {
   // Claim the lock before awaiting, so overlapping visibility/app events
@@ -218,6 +252,7 @@ async function lockApp() {
   } finally {
     locking = false;
   }
+  flushPendingCheckin();
 }
 
 async function boot() {
@@ -242,6 +277,13 @@ async function boot() {
   onReminderTap((recordId) => { openFromNotification(recordId).catch(() => {}); });
   launchRecordId()
     .then((recordId) => { if (recordId) openFromNotification(recordId).catch(() => {}); })
+    .catch(() => {});
+
+  // The daily check-in asks the same question in-app when its notification is
+  // tapped; wait until the PIN screen is done before showing the sheet.
+  onCheckinTap((date) => queueCheckin(date));
+  launchCheckinDate()
+    .then((date) => { if (date) queueCheckin(date); })
     .catch(() => {});
 
   $('#btn-menu').addEventListener('click', () => showDrawer(true));
@@ -298,14 +340,22 @@ async function boot() {
   };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') wasBackgrounded = true;
-    else relockIfNeeded();
+    else {
+      relockIfNeeded();
+      flushPendingCheckin();
+    }
   });
   const App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
   if (App) {
     App.addListener('appStateChange', ({ isActive }) => {
       if (!isActive) { wasBackgrounded = true; return; }
       relockIfNeeded();
+      flushPendingCheckin();
       reconcileReminders().catch(() => {});
+      reconcileCheckin().catch(() => {});
+      // A "Yes, saved" tap in the notification shade happened while the app
+      // was away; refresh the status if Settings is the visible screen.
+      if (state.screen === 'settings') render();
     });
     App.addListener('backButton', ({ canGoBack }) => {
       if (sectionMenu) { closeSectionMenu(); return; }

@@ -22,6 +22,10 @@ public class BootReceiver extends BroadcastReceiver {
                 && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             return;
         }
+        // The daily check-in owns its own prefs/alarms; rebuild it from the
+        // saved time instead of replaying slot rows (which may already be past).
+        CheckinScheduler.restore(context);
+
         SharedPreferences store = ReminderScheduler.prefs(context);
         for (String stored : new ArrayList<>(store.getAll().keySet())) {
             if (!stored.startsWith(ReminderScheduler.PREFIX)) continue;

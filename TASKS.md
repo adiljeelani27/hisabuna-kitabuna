@@ -31,6 +31,12 @@ Build order. Tick an item only after its tests pass and it is committed.
       launcher icon is verified on the device home screen
       (`tests/screens/device-home.png`, `device-icon-zoom.png`): the whole mark
       sits inside the circular mask with a clear margin.
+- [x] 16. Daily check-in (native DailyCheckin plugin, settable time, 6:00 PM
+      default, three hourly notifications at most until "Yes, saved", reboot
+      restore, in-app question on tap, Android-only settings status)
+- [ ] 17. On-device check of the daily check-in (set a near time, confirm the
+      notification, "Yes, saved", and the two hourly repeats) - same phone
+      session as item 15.
 
 ## Release
 - [x] Debug APK -> release/Cashbook-debug.apk

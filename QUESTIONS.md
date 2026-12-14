@@ -155,3 +155,13 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     offers Copy/Share. Text fields keep normal editing. On the unlock PIN screen,
     Cancel closes the app - it never unlocks. A browser preview cannot close its
     tab, so there the PIN prompt simply reappears with a short note.
+30. **Daily check-in**: the app asks once a day whether today's transactions are
+    saved. A reminder fires at the chosen time (6:00 PM default), then one hour
+    later and again one hour after that; three notifications at most, and any
+    earlier confirmation stops the rest. "Yes, saved" is an action on the
+    notification itself, so it can be answered without opening the app. Tapping
+    the notification body opens the same question in a sheet after the PIN. The
+    alarm queue is rebuilt on every app start and after a reboot, and the count
+    is capped per day so reopening the app cannot add extra reminders. Settings
+    shows today's status and a Mark saved button. Like due-date reminders, this
+    is Android-only; the browser preview just stores the choice.
