@@ -170,6 +170,8 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     the summary cards use the cashbook card height (168px), and each record row
     now has a large name, a small grey subtitle with the record date, the
     status/due chips and a plain signed amount (no "Rs" in rows; the cards keep
-    it). Long section names such as "Liabilities & Receivables" wrap onto a
-    second line at the cashbook title size instead of shrinking to a thin
-    17px line. The cashbook screen itself was not changed.
+    it). The L&R header takes the largest size up to the cashbook size (26px)
+    that fits on one line, and only wraps onto a second line at 22px when even
+    that does not fit - so the long "Liabilities & Receivables" no longer
+    shrinks to a thin 17px line. It re-fits after a rotation. The cashbook
+    screen itself was not changed.

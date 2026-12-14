@@ -442,6 +442,24 @@ const scenarios = {
         const links = [...document.querySelectorAll('.drawer-link')].map(b => b.innerText.trim());
         document.querySelector('[data-nav="debts"]').click();
         await new Promise(r => setTimeout(r, 350));
+
+        // A shorter custom L&R name must take the largest one-line size up to
+        // the cashbook cap, not a fixed 22px.
+        const db = await import('./js/db.js');
+        await db.setSetting('debtsName', '(Pay & Recive)ables');
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await new Promise(r => setTimeout(r, 400));
+        const ht = document.querySelector('#header-title');
+        const hs = document.querySelector('#header-title-text');
+        const headerFit = {
+          size: parseFloat(getComputedStyle(ht).fontSize),
+          wrap: ht.classList.contains('header-title-wrap'),
+          clipped: hs.scrollWidth > hs.clientWidth,
+        };
+        await db.setSetting('debtsName', 'Liabilities & Receivables');
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await new Promise(r => setTimeout(r, 350));
+
         return {
           links,
           title: document.querySelector('#screen-debts .balance-head .caps')?.innerText,
@@ -458,6 +476,7 @@ const scenarios = {
               clipped: s.scrollWidth > s.clientWidth,
             };
           })(),
+          headerFit,
           dashboardHidden: document.querySelector('#screen-dashboard').hidden,
           actionBarGone: document.querySelector('#action-bar').hidden,
           filterTops: [...document.querySelectorAll('.debt-filter .chip')]

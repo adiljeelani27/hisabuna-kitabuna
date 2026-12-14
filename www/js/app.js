@@ -52,19 +52,47 @@ async function loadData() {
 // fixed (document title and drawer brand) no matter how sections are named.
 function applyBrand() {
   const title = $('#header-title');
+  const text = $('#header-title-text');
   const name = sectionName(state);
-  $('#header-title-text').textContent = name;
-  // Long names get a second line at the cashbook title size instead of
-  // shrinking to a thin 17px line; only very long custom names still shrink.
-  const wrap = name.length > 20 && name.length <= 30;
-  title.classList.toggle('header-title-wrap', wrap);
-  title.style.fontSize = name.length > 30 ? '16px'
-    : name.length > 14 ? '22px'
-      : name.length > 10 ? '26px' : '';
+  text.textContent = name;
+  if (state.screen === 'debts') {
+    fitDebtsTitle(title, text, name);
+  } else {
+    // Cashbook keeps its length steps; long names shrink so they never
+    // collide with the two header icons.
+    title.classList.remove('header-title-wrap');
+    title.style.fontSize = name.length > 20 ? '17px' : name.length > 14 ? '22px' : name.length > 10 ? '26px' : '';
+  }
   $('#drawer-brand').textContent = APP_NAME;
   $('#drawer-cashbook').textContent = state.appName || DEFAULT_CASHBOOK_NAME;
   $('#drawer-debts').textContent = state.debtsName;
   document.title = APP_NAME;
+}
+
+// The L&R section name is usually longer than the cashbook one, yet it should
+// look as big and bold. Use the largest size up to the cashbook cap (26px)
+// that fits on one line; if even 22px does not fit, wrap at 22px instead of
+// dropping to a thin 17px line. Very long custom names stay on one line.
+function fitDebtsTitle(title, text, name) {
+  title.classList.remove('header-title-wrap');
+  if (name.length > 30) {
+    title.style.fontSize = '16px';
+    return;
+  }
+  if (!text.clientWidth) {
+    title.classList.toggle('header-title-wrap', name.length > 20);
+    title.style.fontSize = '22px';
+    return;
+  }
+  let size = 26;
+  title.style.fontSize = `${size}px`;
+  while (size > 22 && text.scrollWidth > text.clientWidth + 1) {
+    size -= 1;
+    title.style.fontSize = `${size}px`;
+  }
+  if (text.scrollWidth > text.clientWidth + 1) {
+    title.classList.add('header-title-wrap');
+  }
 }
 
 // Section switcher: the header name opens a small dropdown with the two
@@ -332,6 +360,17 @@ async function boot() {
   });
 
   document.addEventListener('cashbook:data-changed', refresh);
+
+  // The L&R header size is measured against the available width, so a rotation
+  // or split-screen resize must re-fit it.
+  let brandFrame = 0;
+  window.addEventListener('resize', () => {
+    if (brandFrame) return;
+    brandFrame = requestAnimationFrame(() => {
+      brandFrame = 0;
+      applyBrand();
+    });
+  });
 
   // Relock only after a real trip to the background. The launch/resume events
   // can arrive late and would otherwise cover a just-unlocked app with the PIN
