@@ -9,7 +9,7 @@ cashbook balance until a settlement is recorded.
 
 ## Golden rules
 1. `CASHBOOK_REQUIREMENTS.md` is the source of truth for behaviour. `design-reference.png` is the source of truth for visuals. If they disagree, the screenshot wins for visuals, the document for behaviour.
-2. Never build anything marked out of spec (transfers, budgets, recurring transactions, extra charts, auto backup, fingerprint). Put doubts in `QUESTIONS.md` instead.
+2. Never build anything marked out of spec (transfers, budgets, recurring transactions, extra charts, auto backup, fingerprint). Ask the owner when a requirement is unclear.
 3. Balances are never stored. One calculation module (`www/js/calc.js`) computes balance, IN, OUT, SPENT %, LEFT %, NET. Dashboard, history, reports, PDF and Excel all use it.
 4. All colours come from CSS variable tokens in `www/css/tokens.css`. No hard-coded colours anywhere else.
 5. Light and dark themes both supported. PDF and Excel are always light.

@@ -6,6 +6,11 @@ android/local.properties
 android/keystore.properties
 release/*.keystore
 release/*.apk
+release/KEYSTORE_INFO.txt
 tests/out/
 *.log
-release/KEYSTORE_INFO.txt
+.idea/
+.vscode/
+*.iml
+Thumbs.db
+.DS_Store
