@@ -266,6 +266,15 @@ const scenarios = {
         rows: document.querySelectorAll('.tx-row').length,
       }))()`);
 
+      // README screenshot: show the section under its short custom name.
+      results.headerName = await evaluate(`(async () => {
+        const db = await import('./js/db.js');
+        await db.setSetting('appName', 'Cashbook');
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await new Promise(r => setTimeout(r, 400));
+        return document.querySelector('#header-title-text')?.innerText.trim();
+      })()`);
+
       return results;
     },
   },
