@@ -2,11 +2,10 @@
 // Jost is only available as woff2 here, which jsPDF cannot embed, so the PDF
 // uses Helvetica (see QUESTIONS.md).
 
-import { loadScript, toast } from '../ui.js';
-import { reportRows, reportTotals, exportFileName } from './data.js';
-import { saveFile } from './save.js';
-import { formatNumber, formatRs, periodLabel } from '../format.js';
-import { byAccount, filterPeriod } from '../calc.js';
+import { loadScript } from '../ui.js';
+import { reportRows, reportTotals, reportFileName } from './data.js';
+import { formatDateRange, formatNumber, formatRs } from '../format.js';
+import { byAccount, filterRange } from '../calc.js';
 
 const INK = '#1E1B16';
 const CREAM = '#FAEED8';
@@ -16,14 +15,15 @@ const GREEN = '#1E7A41';
 const RED = '#BB3A28';
 const SOFT = '#6E6656';
 
-export async function exportPDF(state) {
+export async function exportPDF(state, { from, to }) {
   await loadScript('vendor/jspdf.umd.min.js');
   await loadScript('vendor/jspdf.plugin.autotable.min.js');
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageW = doc.internal.pageSize.getWidth();
   const margin = 40;
-  const rows = reportRows(filterPeriod(state.transactions, state.period), state.categories);
+  const scoped = filterRange(state.transactions, from, to);
+  const rows = reportRows(scoped, state.categories);
 
   // cream page
   doc.setFillColor(CREAM);
@@ -37,7 +37,7 @@ export async function exportPDF(state) {
   doc.text(brand, margin, 64);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
-  doc.text(periodLabel(state.period).toUpperCase(), pageW - margin, 60, { align: 'right' });
+  doc.text(formatDateRange(from, to).toUpperCase(), pageW - margin, 60, { align: 'right' });
   doc.setDrawColor(INK);
   doc.setLineWidth(1);
   doc.line(margin, 78, pageW - margin, 78);
@@ -110,12 +110,12 @@ export async function exportPDF(state) {
     },
   });
 
-  // accounts breakdown (all-time)
-  const balances = byAccount(state.transactions, state.accounts || []);
+  // accounts breakdown for the exported range
+  const balances = byAccount(scoped, state.accounts || []);
   let y = doc.lastAutoTable.finalY + 30;
   doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
-  doc.text('ACCOUNTS · ALL-TIME', margin, y);
+  doc.text('ACCOUNTS', margin, y);
   doc.setFont('helvetica', 'normal');
   y += 6;
   doc.setDrawColor(INK);
@@ -136,6 +136,5 @@ export async function exportPDF(state) {
     margin, doc.internal.pageSize.getHeight() - 24);
 
   const blob = doc.output('blob');
-  const saved = await saveFile({ fileName: exportFileName('report', 'pdf'), blob });
-  toast(saved.where === 'downloads' ? 'PDF saved to Downloads' : 'PDF ready');
+  return { blob, fileName: reportFileName('pdf', from, to) };
 }

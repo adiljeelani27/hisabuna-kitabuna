@@ -428,6 +428,7 @@ a { color: inherit; }
   outline: none;
 }
 .field textarea { height: 84px; padding: 12px 14px; resize: none; }
+.field-error { margin: -4px 0 14px; color: var(--red); font-size: 14px; font-weight: 600; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 25%, transparent); }
 
 .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

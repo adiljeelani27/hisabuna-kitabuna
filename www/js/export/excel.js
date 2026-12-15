@@ -1,10 +1,9 @@
 // Excel export with real cell styles and live formulas (ExcelJS, not SheetJS).
 
-import { loadScript, toast } from '../ui.js';
-import { reportRows, exportFileName } from './data.js';
-import { saveFile } from './save.js';
-import { periodLabel } from '../format.js';
-import { filterPeriod, byAccount } from '../calc.js';
+import { loadScript } from '../ui.js';
+import { reportRows, reportFileName } from './data.js';
+import { formatDateRange } from '../format.js';
+import { filterRange, byAccount } from '../calc.js';
 
 const CREAM = 'FFFAEED8';
 const LIME = 'FFE5F489';
@@ -19,10 +18,11 @@ const border = {
   bottom: { style: 'thin', color: { argb: 'FF9A9180' } },
 };
 
-export async function exportExcel(state) {
+export async function exportExcel(state, { from, to }) {
   await loadScript('vendor/exceljs.min.js');
   const ExcelJS = window.ExcelJS;
-  const rows = reportRows(filterPeriod(state.transactions, state.period), state.categories);
+  const scoped = filterRange(state.transactions, from, to);
+  const rows = reportRows(scoped, state.categories);
 
   const wb = new ExcelJS.Workbook();
   wb.creator = state.appName || 'Cashbook';
@@ -45,7 +45,7 @@ export async function exportExcel(state) {
 
   ws.mergeCells('A2:G2');
   const sub = ws.getCell('A2');
-  sub.value = `Transactions · ${periodLabel(state.period)} · PKR`;
+  sub.value = `Transactions · ${formatDateRange(from, to)} · PKR`;
   sub.font = font({ size: 10, color: { argb: 'FF6E6656' } });
   sub.fill = fill(CREAM);
 
@@ -99,7 +99,7 @@ export async function exportExcel(state) {
   acc.columns = [{ width: 16 }, { width: 14 }, { width: 14 }, { width: 14 }];
   acc.mergeCells('A1:D1');
   const accTitle = acc.getCell('A1');
-  accTitle.value = 'ACCOUNTS · ALL-TIME';
+  accTitle.value = 'ACCOUNTS';
   accTitle.font = font({ size: 14, bold: true });
   accTitle.fill = fill(CREAM);
 
@@ -110,7 +110,7 @@ export async function exportExcel(state) {
     cell.fill = fill(DARK);
   });
 
-  const accountNames = Object.keys(byAccount(state.transactions, state.accounts || []));
+  const accountNames = Object.keys(byAccount(scoped, state.accounts || []));
   accountNames.forEach((name, i) => {
     const row = acc.getRow(4 + i);
     row.getCell(1).value = name;
@@ -125,6 +125,5 @@ export async function exportExcel(state) {
   const blob = new Blob([buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
-  const saved = await saveFile({ fileName: exportFileName('report', 'xlsx'), blob });
-  toast(saved.where === 'downloads' ? 'Excel saved to Downloads' : 'Excel file ready');
+  return { blob, fileName: reportFileName('xlsx', from, to) };
 }

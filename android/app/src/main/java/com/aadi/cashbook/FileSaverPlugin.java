@@ -24,9 +24,10 @@ import java.io.FileOutputStream;
 import java.io.OutputStream;
 
 // Writes an exported PDF/Excel/backup straight into the phone's public
-// Downloads folder, without opening the share sheet. Android 10+ goes through
-// MediaStore.Downloads (no storage permission needed); older versions write the
-// file directly after asking for WRITE_EXTERNAL_STORAGE.
+// Downloads folder, or into Documents/<folder> for "Save to Files", without
+// opening the share sheet. Android 10+ goes through MediaStore (no storage
+// permission needed); older versions write the file directly after asking for
+// WRITE_EXTERNAL_STORAGE.
 @CapacitorPlugin(
         name = "FileSaver",
         permissions = {
@@ -48,6 +49,22 @@ public class FileSaverPlugin extends Plugin {
     private void storageCallback(PluginCall call) {
         if (getPermissionState("storage") == PermissionState.GRANTED) writeFile(call);
         else call.reject("Storage permission is needed to save to Downloads");
+    }
+
+    @PluginMethod
+    public void saveToFolder(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                && getPermissionState("storage") != PermissionState.GRANTED) {
+            requestPermissionForAlias("storage", call, "folderStorageCallback");
+            return;
+        }
+        writeFolderFile(call);
+    }
+
+    @PermissionCallback
+    private void folderStorageCallback(PluginCall call) {
+        if (getPermissionState("storage") == PermissionState.GRANTED) writeFolderFile(call);
+        else call.reject("Storage permission is needed to save to Documents");
     }
 
     private void writeFile(PluginCall call) {
@@ -101,6 +118,74 @@ public class FileSaverPlugin extends Plugin {
             }
             call.reject("Could not save to Downloads: " + e.getMessage(), e);
         }
+    }
+
+    private void writeFolderFile(PluginCall call) {
+        String fileName = call.getString("fileName");
+        String base64 = call.getString("base64");
+        String mimeType = call.getString("mimeType", "application/octet-stream");
+        String folder = sanitizeFolder(call.getString("folder"));
+        if (fileName == null || fileName.isEmpty() || base64 == null) {
+            call.reject("Missing file name or data");
+            return;
+        }
+
+        Uri uri = null;
+        try {
+            byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+            ContentResolver resolver = getContext().getContentResolver();
+            String savedName = fileName;
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Files.FileColumns.DISPLAY_NAME, fileName);
+                values.put(MediaStore.Files.FileColumns.MIME_TYPE, mimeType);
+                values.put(MediaStore.Files.FileColumns.RELATIVE_PATH,
+                        Environment.DIRECTORY_DOCUMENTS + "/" + folder);
+                values.put(MediaStore.Files.FileColumns.IS_PENDING, 1);
+                uri = resolver.insert(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+                if (uri == null) throw new Exception("Could not create the file");
+
+                try (OutputStream out = resolver.openOutputStream(uri)) {
+                    if (out == null) throw new Exception("Could not open the file");
+                    out.write(bytes);
+                }
+
+                values.clear();
+                values.put(MediaStore.Files.FileColumns.IS_PENDING, 0);
+                resolver.update(uri, values, null, null);
+                savedName = displayName(resolver, uri, fileName);
+            } else {
+                File dir = new File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), folder);
+                if (!dir.exists() && !dir.mkdirs()) throw new Exception("Could not open Documents");
+                File file = uniqueFile(dir, fileName);
+                try (FileOutputStream out = new FileOutputStream(file)) {
+                    out.write(bytes);
+                }
+                savedName = file.getName();
+                uri = Uri.fromFile(file);
+            }
+
+            JSObject result = new JSObject();
+            result.put("uri", uri.toString());
+            result.put("fileName", savedName);
+            result.put("folder", folder);
+            call.resolve(result);
+        } catch (Exception e) {
+            if (uri != null) {
+                try { getContext().getContentResolver().delete(uri, null, null); } catch (Exception ignored) { }
+            }
+            call.reject("Could not save to " + folder + ": " + e.getMessage(), e);
+        }
+    }
+
+    private String sanitizeFolder(String folder) {
+        String fallback = "Hisabuna Kitabuna";
+        if (folder == null) return fallback;
+        String clean = folder.trim().replace('/', '_').replace('\\', '_');
+        if (clean.isEmpty() || clean.equals(".") || clean.equals("..")) return fallback;
+        return clean;
     }
 
     // MediaStore renames a duplicate to "name (1).ext"; return what it actually

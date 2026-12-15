@@ -59,6 +59,12 @@ Build order. Tick an item only after its tests pass and it is committed.
       confirmations stay.
 - [x] 23. Daily check-in wording: "Today's transactions saved?" with a single
       "Yes, Saved" action, in the notification and in the in-app sheet.
+- [x] 24. Date-range PDF/Excel export: tapping PDF or Excel asks From/To in the
+      system calendar (defaults follow the Reports period tab), validates the
+      range, exports only those transactions plus accounts for the same range,
+      then offers Share (Android share sheet) and Save to Files into the public
+      `Documents/Hisabuna Kitabuna` folder via `FileSaverPlugin.saveToFolder`.
+      Covered by unit tests and the `exports` CDP scenario.
 
 ## Release
 - [x] Debug APK -> release/Cashbook-debug.apk

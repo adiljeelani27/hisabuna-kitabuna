@@ -19,7 +19,9 @@ whole rupees.
 - **Reminders** — due-date alarms and a daily "Today's transactions saved?"
   check-in (at most three hourly nudges), through AlarmManager. No push service,
   no network.
-- **Reports** — monthly comparison, PDF and Excel export with live formulas.
+- **Reports** — monthly comparison, PDF and Excel export (live formulas) for a
+  chosen From/To date range, then Save to Files (`Documents/Hisabuna Kitabuna`)
+  or Share.
 - **Backup & restore** — one JSON file; restore replaces everything.
 - **PIN lock** — salted hash only.
 - **Themes** — light and dark; PDF and Excel are always light.
@@ -42,8 +44,9 @@ npm install
 node scripts/serve.cjs          # http://localhost:8787
 ```
 
-Native-only pieces (notifications, file save/share, back button) are no-ops in a
-browser, so the web build is for development and preview only.
+Native-only pieces (notifications, back button) are no-ops in a browser; report
+exports fall back to a normal browser download. The web build is for development
+and preview only.
 
 ## Build the Android app
 
@@ -103,5 +106,5 @@ the app.
 ## Data and privacy
 
 Transactions, categories, debts and settings never leave the phone. There is no
-analytics, no account and no network code; the exported backup file is the only
-way data leaves the device, and only when you ask for it.
+analytics, no account and no network code; exported files (backup, PDF, Excel)
+leave the device only when you save or share them.

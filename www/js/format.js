@@ -19,6 +19,15 @@ export function formatMonthYear(date) {
   return `${MONTHS[date.getMonth()].toUpperCase()} ${date.getFullYear()}`;
 }
 
+export function formatDateFull(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return `${String(d).padStart(2, '0')} ${MONTHS[m - 1]} ${y}`;
+}
+
+export function formatDateRange(from, to) {
+  return from === to ? formatDateFull(from) : `${formatDateFull(from)} – ${formatDateFull(to)}`;
+}
+
 // Label on the right of the BALANCE row.
 export function periodLabel(period, ref = new Date()) {
   if (period === 'all') return 'ALL TIME';

@@ -61,8 +61,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <!-- Saving exports to public Downloads only needs this before Android 10;
-         newer versions use MediaStore, which needs no permission. -->
+    <!-- Saving exports to public Downloads/Documents only needs this before
+         Android 10; newer versions use MediaStore, which needs no permission. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 </manifest>

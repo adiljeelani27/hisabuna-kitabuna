@@ -400,66 +400,269 @@ const scenarios = {
     },
   },
 
-  // Generates the real PDF and Excel files and returns them as base64 so the
-  // runner can save them under tests/out/ for inspection.
+  // Generates the real PDF and Excel files for a chosen date range, checks the
+  // date sheet, Save to Files and Share (native stubs + browser fallback), and
+  // returns the files as base64 so the runner can save them under tests/out/.
   exports: {
     colorScheme: 'light',
     async run({ evaluate }) {
       return await evaluate(`(async () => {
-        for (const [kind, amount, cat] of [['income', 12000, 'Salary'], ['expense', 11500, 'Groceries'], ['expense', 3500, 'Food & Dining']]) {
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const pad = (n) => String(n).padStart(2, '0');
+        const fmt = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+        const dayOffset = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return fmt(d); };
+        const inRange = { from: dayOffset(-6), to: dayOffset(-1) };
+        const rangeName = 'Cashbook-report-' + inRange.from + '_' + inRange.to;
+
+        // Transactions on three different days so a range export can be checked.
+        for (const [kind, amount, cat, date] of [
+          ['income', 12000, 'Salary', dayOffset(-10)],
+          ['expense', 11500, 'Groceries', dayOffset(-5)],
+          ['expense', 3500, 'Food & Dining', dayOffset(0)],
+        ]) {
           document.querySelector('#btn-' + kind).click();
-          await new Promise(r => setTimeout(r, 300));
+          await wait(300);
           document.querySelector('#tx-amount').value = String(amount);
           [...document.querySelectorAll('#cat-chips .chip')].find(c => c.textContent === cat).click();
+          const dateInput = document.querySelector('#tx-date');
+          dateInput.value = date;
+          dateInput.dispatchEvent(new Event('change', { bubbles: true }));
           document.querySelector('#sheet form').requestSubmit();
-          await new Promise(r => setTimeout(r, 400));
+          await wait(400);
         }
-        const saved = [];
-        const orig = URL.createObjectURL;
-        URL.createObjectURL = (blob) => { saved.push(blob); return orig(blob); };
 
         // custom Cashbook name (set in Settings) must appear in the PDF header
         document.querySelector('#btn-menu').click();
-        await new Promise(r => setTimeout(r, 120));
+        await wait(120);
         document.querySelector('[data-nav="settings"]').click();
-        await new Promise(r => setTimeout(r, 250));
+        await wait(250);
         const aboutName = [...document.querySelectorAll('#screen-settings .list-title')]
           .find(n => n.innerText.includes('1.0'))?.innerText;
         document.querySelector('#name-cashbook').click();
-        await new Promise(r => setTimeout(r, 200));
+        await wait(200);
         document.querySelector('#name-input').value = 'HISAB TEST';
         document.querySelector('#sheet form').requestSubmit();
-        await new Promise(r => setTimeout(r, 400));
+        await wait(400);
         const headerName = document.querySelector('#header-title-text').innerText;
 
         document.querySelector('#btn-menu').click();
-        await new Promise(r => setTimeout(r, 100));
+        await wait(100);
         document.querySelector('[data-nav="reports"]').click();
-        await new Promise(r => setTimeout(r, 300));
+        await wait(300);
+
+        const saved = [];
+        const orig = URL.createObjectURL;
+        URL.createObjectURL = (blob) => { saved.push(blob); return orig(blob); };
+        const waitForButton = async (act, tries = 80) => {
+          for (let i = 0; i < tries && !document.querySelector('#sheet [data-act="' + act + '"]'); i++) await wait(100);
+        };
+
+        // --- date sheet: system date inputs, defaults, validation ---
         document.querySelector('#export-pdf').click();
-        for (let i = 0; i < 40 && saved.length < 1; i++) await new Promise(r => setTimeout(r, 100));
+        await wait(150);
+        const sheetTitle = document.querySelector('#sheet .sheet-title')?.innerText;
+        const fromInput = document.querySelector('#export-from');
+        const toInput = document.querySelector('#export-to');
+        const inputTypes = [fromInput?.type, toInput?.type];
+        const defaultsAll = { from: fromInput?.value, to: toInput?.value };
+
+        document.querySelector('#sheet [data-act="cancel"]').click();
+        await wait(120);
+        document.querySelector('.tab[data-period="month"]').click();
+        await wait(120);
+        document.querySelector('#export-pdf').click();
+        await wait(150);
+        const defaultsMonth = {
+          from: document.querySelector('#export-from').value,
+          to: document.querySelector('#export-to').value,
+        };
+
+        const form = document.querySelector('#sheet form');
+        document.querySelector('#export-from').value = '';
+        form.requestSubmit();
+        await wait(80);
+        const emptyError = document.querySelector('#export-error')?.innerText;
+        const stayedOpen = !document.querySelector('#sheet-backdrop').hidden;
+        document.querySelector('#export-from').value = inRange.to;
+        document.querySelector('#export-to').value = inRange.from;
+        form.requestSubmit();
+        await wait(80);
+        const orderError = document.querySelector('#export-error')?.innerText;
+
+        // valid range -> PDF generated; the result sheet offers Share and Save
+        const savedBeforeResult = saved.length;
+        document.querySelector('#export-from').value = inRange.from;
+        document.querySelector('#export-to').value = inRange.to;
+        form.requestSubmit();
+        await waitForButton('save');
+        const savedBeforeAction = saved.length;
+        const pdfResultTitle = document.querySelector('#sheet .sheet-title')?.innerText;
+        const pdfResultActions = [...document.querySelectorAll('#sheet [data-act]')].map(b => ({
+          act: b.dataset.act, text: b.innerText,
+        }));
+        const pdfResultFile = document.querySelector('#sheet p')?.innerText;
+
+        // browser Share fallback: no Web Share API -> clear message
+        Object.defineProperty(navigator, 'share', { value: undefined, configurable: true, writable: true });
+        document.querySelector('#sheet [data-act="share"]').click();
+        await wait(250);
+        const shareFallbackToast = document.querySelector('#toast').innerText;
+        delete navigator.share;
+
+        // browser Save to Files fallback: normal download
+        document.querySelector('#export-pdf').click();
+        await wait(150);
+        document.querySelector('#export-from').value = inRange.from;
+        document.querySelector('#export-to').value = inRange.to;
+        document.querySelector('#sheet form').requestSubmit();
+        await waitForButton('save');
+        document.querySelector('#sheet [data-act="save"]').click();
+        await wait(250);
+        const browserSaveToast = document.querySelector('#toast').innerText;
+        const pdfBlob = saved[saved.length - 1];
+        const pdfText = await pdfBlob.text();
+        const { formatDateFull, formatDateRange } = await import('./js/format.js');
+
+        // --- native flow with fake Capacitor plugins ---
+        const calls = { folder: [], downloads: [], cache: [], share: [] };
+        const previous = window.Capacitor;
+        window.Capacitor = {
+          isNativePlatform: () => true,
+          Plugins: {
+            FileSaver: {
+              saveToDownloads: async (args) => {
+                calls.downloads.push(args);
+                return { uri: 'content://downloads/' + args.fileName, fileName: args.fileName };
+              },
+              saveToFolder: async (args) => {
+                calls.folder.push(args);
+                return {
+                  uri: 'content://documents/' + args.folder + '/' + args.fileName,
+                  fileName: args.fileName,
+                  folder: args.folder,
+                };
+              },
+            },
+            Filesystem: {
+              writeFile: async (args) => {
+                calls.cache.push(args);
+                return { uri: 'file:///cache/' + args.path };
+              },
+            },
+            Share: {
+              share: async (args) => { calls.share.push(args); },
+            },
+          },
+        };
+
+        // PDF -> Save to Files -> Documents/Hisabuna Kitabuna
+        document.querySelector('#export-pdf').click();
+        await wait(150);
+        document.querySelector('#export-from').value = inRange.from;
+        document.querySelector('#export-to').value = inRange.to;
+        document.querySelector('#sheet form').requestSubmit();
+        await waitForButton('save');
+        document.querySelector('#sheet [data-act="save"]').click();
+        await wait(300);
+        const nativeSaveToast = document.querySelector('#toast').innerText;
+
+        // Excel -> Share -> cache write + Android share sheet
         document.querySelector('#export-xlsx').click();
-        for (let i = 0; i < 60 && saved.length < 2; i++) await new Promise(r => setTimeout(r, 100));
-        URL.createObjectURL = orig;
-        const pdfText = await saved[0].text();
-        const nameInPdf = pdfText.includes('HISAB TEST');
+        await wait(150);
+        document.querySelector('#export-from').value = inRange.from;
+        document.querySelector('#export-to').value = inRange.to;
+        document.querySelector('#sheet form').requestSubmit();
+        await waitForButton('share');
+        const xlsxResultTitle = document.querySelector('#sheet .sheet-title')?.innerText;
+        document.querySelector('#sheet [data-act="share"]').click();
+        await wait(300);
+
+        const b64ToBytes = (b64) => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+        const ExcelJS = window.ExcelJS;
+        const wb = new ExcelJS.Workbook();
+        await wb.xlsx.load(b64ToBytes(calls.cache[0].data).buffer);
+        const wsTx = wb.getWorksheet('Transactions');
+        const txDates = [];
+        for (let r = 5; r <= 12; r++) {
+          const v = wsTx.getCell('A' + r).value;
+          if (typeof v === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(v)) txDates.push(v);
+        }
+
+        if (previous) window.Capacitor = previous; else delete window.Capacitor;
+
         // reset the name to the default
         const db = await import('./js/db.js');
         await db.setSetting('appName', 'Hisabuna Kitabuna');
-        const toB64 = (blob) => new Promise((resolve) => {
-          const fr = new FileReader();
-          fr.onload = () => resolve(String(fr.result).split(',')[1]);
-          fr.readAsDataURL(blob);
-        });
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await wait(400);
+
+        // leave the result sheet open for the scenario screenshot
+        document.querySelector('#export-pdf').click();
+        await wait(150);
+        document.querySelector('#export-from').value = inRange.from;
+        document.querySelector('#export-to').value = inRange.to;
+        document.querySelector('#sheet form').requestSubmit();
+        await waitForButton('save');
+        await wait(2400);
+
+        URL.createObjectURL = orig;
         return {
           __files: [
-            { name: 'report.pdf', base64: await toB64(saved[0]) },
-            { name: 'report.xlsx', base64: await toB64(saved[1]) },
+            { name: 'report.pdf', base64: calls.folder[0].base64 },
+            { name: 'report.xlsx', base64: calls.cache[0].data },
           ],
-          sizes: saved.map(b => b.size),
           headerName,
           aboutName,
-          nameInPdf,
+          sheetTitle,
+          inputTypes,
+          defaultsAll,
+          defaultsMonth,
+          expectedDefaultsAll: { from: dayOffset(-10), to: dayOffset(0) },
+          expectedDefaultsMonth: { from: dayOffset(0).slice(0, 8) + '01', to: dayOffset(0) },
+          emptyError,
+          stayedOpen,
+          orderError,
+          savedBeforeResult,
+          savedBeforeAction,
+          pdfResultTitle,
+          pdfResultActions,
+          pdfResultFile,
+          shareFallbackToast,
+          browserSaveToast,
+          pdfNameInHeader: pdfText.includes('HISAB TEST'),
+          pdfFromLabel: pdfText.includes(formatDateFull(inRange.from).toUpperCase()),
+          pdfToLabel: pdfText.includes(formatDateFull(inRange.to).toUpperCase()),
+          pdfHasGroceries: pdfText.includes('Groceries'),
+          pdfHasOnlyRange: !pdfText.includes('Food & Dining') && !pdfText.includes('Salary') &&
+            !pdfText.includes('3,500') && !pdfText.includes('12,000'),
+          pdfAccounts: pdfText.includes('ACCOUNTS') && !pdfText.includes('ALL-TIME'),
+          nativeSave: {
+            fileName: calls.folder[0]?.fileName,
+            folder: calls.folder[0]?.folder,
+            mimeType: calls.folder[0]?.mimeType,
+            pdfMagic: atob(calls.folder[0]?.base64 || '').startsWith('%PDF-'),
+            toast: nativeSaveToast,
+            downloadsTouched: calls.downloads.length,
+          },
+          xlsxResultTitle,
+          xlsx: {
+            dates: txDates,
+            expectedDates: [dayOffset(-5)],
+            sub: wsTx.getCell('A2').value,
+            expectedSub: 'Transactions · ' + formatDateRange(inRange.from, inRange.to) + ' · PKR',
+            accountsTitle: wb.getWorksheet('Accounts').getCell('A1').value,
+            totalIn: wsTx.getCell('F5').value,
+            totalOut: wsTx.getCell('G5').value,
+          },
+          nativeShare: {
+            cacheDir: calls.cache[0]?.directory,
+            cachePath: calls.cache[0]?.path,
+            zipMagic: atob(calls.cache[0]?.data || '').startsWith('PK'),
+            title: calls.share[0]?.title,
+            url: calls.share[0]?.url,
+            expectedName: rangeName + '.xlsx',
+          },
+          nativePdfName: rangeName + '.pdf',
         };
       })()`);
     },

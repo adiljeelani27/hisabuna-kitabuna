@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  summarize, byAccount, inPeriod, filterPeriod,
+  summarize, byAccount, inPeriod, filterPeriod, filterRange,
   monthlyComparison, sortNewestFirst, sortTransactions, resolveCategoryName, barWidths,
 } from '../www/js/calc.js';
 
@@ -98,6 +98,19 @@ test('period filter: day, week, month, year, all', () => {
   const txs = [tx('income', 1, { date: '2026-12-10' }), tx('income', 1, { date: '2026-12-01' })];
   assert.equal(filterPeriod(txs, 'day', ref).length, 1);
   assert.equal(filterPeriod(txs, 'month', ref).length, 2);
+});
+
+test('date range filter includes both ends', () => {
+  const rows = [
+    tx('income', 1, { id: 'a', date: '2026-12-01' }),
+    tx('income', 1, { id: 'b', date: '2026-12-05' }),
+    tx('income', 1, { id: 'c', date: '2026-12-10' }),
+    tx('income', 1, { id: 'd', date: '2026-12-15' }),
+  ];
+  assert.deepEqual(filterRange(rows, '2026-12-05', '2026-12-10').map((t) => t.id), ['b', 'c']);
+  assert.deepEqual(filterRange(rows, '2026-12-05', '2026-12-05').map((t) => t.id), ['b']);
+  assert.deepEqual(filterRange(rows, '2026-12-20', '2026-12-25'), []);
+  assert.deepEqual(filterRange(rows, '', '2026-12-10'), []);
 });
 
 test('six month comparison is oldest first and sums per month', () => {

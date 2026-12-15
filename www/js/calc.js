@@ -44,6 +44,12 @@ export function filterPeriod(txs, period, ref = new Date()) {
   return txs.filter((t) => inPeriod(t.date, period, ref));
 }
 
+// Transactions whose 'YYYY-MM-DD' day is inside [from, to], both ends included.
+export function filterRange(txs, from, to) {
+  if (!from || !to) return [];
+  return txs.filter((t) => t.date >= from && t.date <= to);
+}
+
 // Chronological tie-break used by every sort, so equal values still land in a
 // predictable order. Newest first unless `dir` is 'asc'.
 function compareDate(a, b, dir = 'desc') {
