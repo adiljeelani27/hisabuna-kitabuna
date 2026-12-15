@@ -560,7 +560,7 @@ const scenarios = {
         out.summary0 = [...document.querySelectorAll('.debt-card .amount')].map(n => n.innerText.trim());
 
         // 1. payable: creating it must NOT touch accounts or transactions
-        await addDebt('payable', 'Ahmed', 5000, today, 'Furniture');
+        await addDebt('payable', 'Person A', 5000, today, 'Furniture');
         out.payableDetail0 = detail();
         out.txAfterCreate = (await db.getAll('transactions')).length;
         out.cashAfterCreate = calc.byAccount(await db.getAll('transactions'), ['Cash']).Cash;
@@ -569,14 +569,14 @@ const scenarios = {
         // 2. receivable, already overdue
         [...document.querySelectorAll('[data-kind="receivable"]')][0].click();
         await wait(250);
-        await addDebt('receivable', 'Ali', 3000, yesterday, 'Bike repair');
+        await addDebt('receivable', 'Person B', 3000, yesterday, 'Bike repair');
         out.receivableDetail0 = detail();
         close();
 
         out.summaryAfterBoth = [...document.querySelectorAll('.debt-card .amount')].map(n => n.innerText.trim());
         out.payableRows = [...document.querySelectorAll('.debt-row')].map(r => r.innerText.replace(/\\s+/g, ' ').trim());
 
-        // 3. overdue filter on the receivable side shows Ali
+        // 3. overdue filter on the receivable side shows Person B
         [...document.querySelectorAll('[data-filter="overdue"]')][0].click();
         await wait(250);
         out.overdueFilter = [...document.querySelectorAll('.debt-row .debt-name')].map(n => n.innerText.trim());
@@ -616,7 +616,7 @@ const scenarios = {
         // 6. overpaying / double-posting is refused
         const store = await import('./js/debt-store.js');
         const debts = await store.listDebts();
-        const ahmed = debts.find(d => d.person === 'Ahmed');
+        const ahmed = debts.find(d => d.person === 'Person A');
         try {
           await store.recordSettlement(ahmed.id, { amount: 100, account: 'Cash', date: today, note: '' });
           out.duplicate = 'ALLOWED';
@@ -643,7 +643,7 @@ const scenarios = {
         document.querySelector('#debt-search-toggle').click();
         await wait(200);
         const search = document.querySelector('#debt-search');
-        search.value = 'ali';
+        search.value = 'person b';
         search.dispatchEvent(new Event('input', { bubbles: true }));
         await wait(300);
         out.searchRows = [...document.querySelectorAll('.debt-row .debt-name')].map(n => n.innerText.trim());
@@ -703,7 +703,7 @@ const scenarios = {
         out.reminderSupported = reminders.remindersSupported();
         out.reminderSettings = await reminders.getReminderSettings();
         out.planForAhmed = (await import('./js/debts.js')).reminderPlan(
-          debtsNow.find(d => d.person === 'Ahmed') || { dueDate: today, amount: 1, payments: [] }, '09:00').length;
+          debtsNow.find(d => d.person === 'Person A') || { dueDate: today, amount: 1, payments: [] }, '09:00').length;
 
         // Back to the ledger (payables side) for the screenshot, toast faded.
         document.querySelector('#btn-menu').click();
@@ -723,12 +723,12 @@ const scenarios = {
         const db = await import('./js/db.js');
         const store = await import('./js/debt-store.js');
         const debts = await store.listDebts();
-        const ahmed = debts.find(d => d.person === 'Ahmed');
+        const ahmed = debts.find(d => d.person === 'Person A');
         document.querySelector('#btn-menu').click();
         await new Promise(r => setTimeout(r, 120));
         document.querySelector('[data-nav="debts"]').click();
         await new Promise(r => setTimeout(r, 350));
-        const row = [...document.querySelectorAll('.debt-row')].find(r => r.innerText.includes('Ahmed'));
+        const row = [...document.querySelectorAll('.debt-row')].find(r => r.innerText.includes('Person A'));
         row?.click();
         await new Promise(r => setTimeout(r, 350));
         return {
@@ -774,13 +774,13 @@ const scenarios = {
           kind, person, amount, date: day(now), dueDate: due, note: '', reminder: false,
         });
 
-        await add('payable', 'Anas', 700, inDays(2));
-        await add('payable', 'Lala', 1000, inDays(3));
-        await add('payable', 'Farishta', 5000, inDays(9));
-        await add('payable', 'Khurshaid', 1600, '');
-        await add('payable', 'Hussain Ullah', 2000, '');
-        await add('payable', 'Khalil', 4000, '');
-        await add('receivable', 'Sana', 2500, inDays(1));
+        await add('payable', 'Person F', 700, inDays(2));
+        await add('payable', 'Person G', 1000, inDays(3));
+        await add('payable', 'Person H', 5000, inDays(9));
+        await add('payable', 'Person I', 1600, '');
+        await add('payable', 'Person J', 2000, '');
+        await add('payable', 'Person K', 4000, '');
+        await add('receivable', 'Person C', 2500, inDays(1));
         document.dispatchEvent(new Event('cashbook:data-changed'));
         await wait(400);
 
@@ -858,7 +858,7 @@ const scenarios = {
         const pads = (n) => String(n).padStart(2, '0');
         const d = new Date();
         const today = d.getFullYear() + '-' + pads(d.getMonth() + 1) + '-' + pads(d.getDate());
-        const anas = (await store.listDebts()).find(r => r.person === 'Anas');
+        const anas = (await store.listDebts()).find(r => r.person === 'Person F');
         await store.recordSettlement(anas.id, { amount: anas.amount, account: 'Cash', date: today });
         document.dispatchEvent(new Event('cashbook:data-changed'));
         await wait(350);
@@ -867,7 +867,7 @@ const scenarios = {
         const all = count();
         const tabsAfter = tabs();
         const settledLabel = [...document.querySelectorAll('.debt-row')]
-          .find(r => r.innerText.includes('Anas'))?.querySelector('.status').innerText.trim();
+          .find(r => r.innerText.includes('Person F'))?.querySelector('.status').innerText.trim();
         document.querySelector('[data-filter="settled"]').click();
         await wait(250);
         const completed = [...document.querySelectorAll('.debt-row .debt-name')]
@@ -883,7 +883,7 @@ const scenarios = {
         const pads = (n) => String(n).padStart(2, '0');
         const d = new Date();
         const today = d.getFullYear() + '-' + pads(d.getMonth() + 1) + '-' + pads(d.getDate());
-        const lala = (await store.listDebts()).find(r => r.person === 'Lala');
+        const lala = (await store.listDebts()).find(r => r.person === 'Person G');
         await store.recordSettlement(lala.id, { amount: 400, account: 'Cash', date: today });
         document.dispatchEvent(new Event('cashbook:data-changed'));
         await wait(350);
@@ -909,7 +909,7 @@ const scenarios = {
       const hold = await evaluate(`(async () => {
         const wait = (ms) => new Promise(r => setTimeout(r, ms));
         const target = [...document.querySelectorAll('.debt-row')]
-          .find(r => r.innerText.includes('Khurshaid'));
+          .find(r => r.innerText.includes('Person I'));
         target.dispatchEvent(new PointerEvent('pointerdown', {
           bubbles: true, pointerType: 'touch', clientX: 200, clientY: 400,
         }));
@@ -936,7 +936,7 @@ const scenarios = {
           before,
           after: document.querySelectorAll('.debt-row').length,
           gone: ![...document.querySelectorAll('.debt-row .debt-name')]
-            .some(n => n.innerText.includes('Khurshaid')),
+            .some(n => n.innerText.includes('Person I')),
           confirmTitle,
         };
       })()`);
@@ -1071,10 +1071,10 @@ const scenarios = {
         const cats = await db.listCategories();
         const salary = cats.find(c => c.name === 'Salary');
         const food = cats.find(c => c.name === 'Food & Dining');
-        await db.add('transactions', { id: 's-inc', type: 'income', amount: 12000, categoryId: salary.id, account: 'Cash', date: today, note: 'Ali loan return', createdAt: Date.now() });
+        await db.add('transactions', { id: 's-inc', type: 'income', amount: 12000, categoryId: salary.id, account: 'Cash', date: today, note: 'Person B loan return', createdAt: Date.now() });
         await db.add('transactions', { id: 's-exp', type: 'expense', amount: 1500, categoryId: food.id, account: 'Cash', date: today, note: 'milk', createdAt: Date.now() + 1 });
-        await store.createDebt({ kind: 'payable', person: 'Ali', amount: 3000, date: today, dueDate: inDays(2), note: 'Bike', reminder: false });
-        await store.createDebt({ kind: 'receivable', person: 'Sana', amount: 2500, date: today, dueDate: '', note: 'Lunch', reminder: false });
+        await store.createDebt({ kind: 'payable', person: 'Person B', amount: 3000, date: today, dueDate: inDays(2), note: 'Bike', reminder: false });
+        await store.createDebt({ kind: 'receivable', person: 'Person C', amount: 2500, date: today, dueDate: '', note: 'Lunch', reminder: false });
         document.dispatchEvent(new Event('cashbook:data-changed'));
         await wait(500);
 
@@ -1096,7 +1096,7 @@ const scenarios = {
         // stays inside the search results container.
         const res = () => document.querySelector('#search-results');
         const q = document.querySelector('#q');
-        q.value = 'ali';
+        q.value = 'person b';
         q.dispatchEvent(new Event('input', { bubbles: true }));
         await wait(200);
         result.query = {
@@ -1183,10 +1183,10 @@ const scenarios = {
         await db.add('transactions', { id: 's-t2', type: 'expense', amount: 1500, categoryId: groceries.id, account: 'Bank', date: day(-2), note: '', createdAt: 2 });
         await db.add('transactions', { id: 's-t3', type: 'income', amount: 900, categoryId: business.id, account: 'Easypaisa', date: day(-1), note: '', createdAt: 3 });
         await db.add('transactions', { id: 's-t4', type: 'expense', amount: 7000, categoryId: rent.id, account: 'Cash', date: day(0), note: '', createdAt: 4 });
-        await store.createDebt({ kind: 'payable', person: 'Ahmed', amount: 5000, date: day(-3), dueDate: day(2), note: '', reminder: false });
-        await store.createDebt({ kind: 'receivable', person: 'Sana', amount: 3000, date: day(-2), dueDate: '', note: '', reminder: false });
-        await store.createDebt({ kind: 'payable', person: 'Bilal', amount: 1000, date: day(-1), dueDate: day(-1), note: '', reminder: false });
-        await store.createDebt({ kind: 'receivable', person: 'Zara', amount: 7000, date: day(0), dueDate: day(5), note: '', reminder: false });
+        await store.createDebt({ kind: 'payable', person: 'Person A', amount: 5000, date: day(-3), dueDate: day(2), note: '', reminder: false });
+        await store.createDebt({ kind: 'receivable', person: 'Person C', amount: 3000, date: day(-2), dueDate: '', note: '', reminder: false });
+        await store.createDebt({ kind: 'payable', person: 'Person D', amount: 1000, date: day(-1), dueDate: day(-1), note: '', reminder: false });
+        await store.createDebt({ kind: 'receivable', person: 'Person E', amount: 7000, date: day(0), dueDate: day(5), note: '', reminder: false });
         document.dispatchEvent(new Event('cashbook:data-changed'));
         await wait(650);
 
@@ -1248,7 +1248,7 @@ const scenarios = {
         result.beforeSettle = debtNames();
 
         const bilalRow = [...document.querySelectorAll('.debt-row')]
-          .find(r => r.querySelector('.debt-name').innerText.trim() === 'Bilal');
+          .find(r => r.querySelector('.debt-name').innerText.trim() === 'Person D');
         bilalRow.click();
         await wait(400);
         document.querySelector('#debt-settle').click();
@@ -1260,7 +1260,7 @@ const scenarios = {
         await wait(550);
         result.afterSettle = debtNames();
         const bilal = [...document.querySelectorAll('.debt-row')]
-          .find(r => r.querySelector('.debt-name').innerText.trim() === 'Bilal');
+          .find(r => r.querySelector('.debt-name').innerText.trim() === 'Person D');
         result.bilalStatus = bilal?.querySelector('.status')?.innerText.trim() || '';
 
         await openSort();
@@ -1277,7 +1277,7 @@ const scenarios = {
 
         result.cardNormalFont = parseFloat(getComputedStyle(
           document.querySelector('.debt-card.receivable .amount')).fontSize);
-        const zara = (await store.listDebts()).find(d => d.person === 'Zara');
+        const zara = (await store.listDebts()).find(d => d.person === 'Person E');
         await store.updateDebt(zara.id, { amount: 987654321 });
         document.dispatchEvent(new Event('cashbook:data-changed'));
         await wait(650);
