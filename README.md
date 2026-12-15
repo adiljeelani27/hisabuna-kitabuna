@@ -105,3 +105,7 @@ the app.
 Transactions, categories, debts and settings never leave the phone. There is no
 analytics, no account and no network code; the exported backup file is the only
 way data leaves the device, and only when you ask for it.
+
+## License
+
+MIT © 2026 adiljeelani — see [LICENSE](LICENSE).
