@@ -13,7 +13,7 @@ function emitChanged() {
   document.dispatchEvent(new Event('cashbook:data-changed'));
 }
 
-export function openAccountsSheet(transactions, accounts) {
+export function openAccountsSheet(transactions, accounts, { readOnly = false } = {}) {
   let txs = transactions;
   let configured = accounts.slice();
 
@@ -23,14 +23,14 @@ export function openAccountsSheet(transactions, accounts) {
       <h2 class="sheet-title">Accounts</h2>
       <p class="muted" style="margin-top:-10px" id="acc-total"></p>
       <ul class="list" id="acc-list"></ul>
+      ${readOnly ? '' : `
       <div class="field" style="margin-top:18px">
         <label class="field-label caps-sm" for="acc-name">Add account</label>
         <div class="inline-row">
           <input type="text" id="acc-name" maxlength="24" placeholder="e.g. HBL, Meezan, Wallet" autocomplete="off">
           <button type="button" class="btn btn-income" id="acc-add">Add</button>
         </div>
-      </div>
-      <p class="muted" style="margin-top:10px">Cash is the default account. Renaming or deleting an account also updates its transactions.</p>
+      </div>`}
     </div>
   `);
 
@@ -45,9 +45,9 @@ export function openAccountsSheet(transactions, accounts) {
           <div class="list-title">${esc(name)}${name === 'Cash' ? '<span class="tag">Default</span>' : ''}</div>
         </div>
         <span class="list-amount">${esc(formatRs(balances[name] || 0))}</span>
-        ${name === 'Cash' ? '' : `
+        ${!readOnly && name !== 'Cash' ? `
           <button class="icon-btn" data-act="rename" aria-label="Rename account">${PENCIL}</button>
-          <button class="icon-btn" data-act="delete" aria-label="Delete account">${TRASH}</button>`}
+          <button class="icon-btn" data-act="delete" aria-label="Delete account">${TRASH}</button>` : ''}
       </li>`).join('');
   };
 
@@ -56,81 +56,83 @@ export function openAccountsSheet(transactions, accounts) {
     openAccountsSheet(txs, configured);
   };
 
-  node.querySelector('#acc-add').addEventListener('click', async () => {
-    const input = node.querySelector('#acc-name');
-    const name = input.value.trim();
-    if (!name) {
-      toast('Enter an account name');
-      return;
-    }
-    if (withUsed(configured, txs).some((n) => n.toLowerCase() === name.toLowerCase())) {
-      toast('That account already exists');
-      return;
-    }
-    configured = await saveAccounts([...configured, name]);
-    input.value = '';
-    draw();
-    emitChanged();
-    toast('Account added');
-  });
-
-  node.querySelector('#acc-name').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      node.querySelector('#acc-add').click();
-    }
-  });
-
-  node.querySelector('#acc-list').addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-act]');
-    const row = e.target.closest('.list-row');
-    if (!btn || !row) return;
-    const name = row.dataset.name;
-
-    if (btn.dataset.act === 'rename') {
-      const next = await inputSheet({
-        title: 'Rename account',
-        label: 'Account name',
-        value: name,
-        confirmText: 'Rename',
-        maxlength: 24,
-        validate: (text) => (withUsed(configured, txs).some((n) => n !== name && n.toLowerCase() === text.toLowerCase())
-          ? 'That account already exists' : null),
-      });
-      if (next === null) {
-        reopen();
+  if (!readOnly) {
+    node.querySelector('#acc-add').addEventListener('click', async () => {
+      const input = node.querySelector('#acc-name');
+      const name = input.value.trim();
+      if (!name) {
+        toast('Enter an account name');
         return;
       }
-      if (next === name) {
-        reopen();
+      if (withUsed(configured, txs).some((n) => n.toLowerCase() === name.toLowerCase())) {
+        toast('That account already exists');
         return;
       }
-      configured = await renameAccount(name, next, txs);
+      configured = await saveAccounts([...configured, name]);
+      input.value = '';
+      draw();
       emitChanged();
-      await reopen();
-      toast('Account renamed');
-      return;
-    }
+      toast('Account added');
+    });
 
-    if (btn.dataset.act === 'delete') {
-      const used = txs.filter((t) => t.account === name).length;
-      const ok = await confirmSheet({
-        title: `Delete "${name}"?`,
-        message: used > 0
-          ? `${used} transaction${used === 1 ? '' : 's'} will move to Cash.`
-          : 'This account is not used yet.',
-        confirmText: 'Delete',
-      });
-      if (!ok) {
-        reopen();
+    node.querySelector('#acc-name').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        node.querySelector('#acc-add').click();
+      }
+    });
+
+    node.querySelector('#acc-list').addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-act]');
+      const row = e.target.closest('.list-row');
+      if (!btn || !row) return;
+      const name = row.dataset.name;
+
+      if (btn.dataset.act === 'rename') {
+        const next = await inputSheet({
+          title: 'Rename account',
+          label: 'Account name',
+          value: name,
+          confirmText: 'Rename',
+          maxlength: 24,
+          validate: (text) => (withUsed(configured, txs).some((n) => n !== name && n.toLowerCase() === text.toLowerCase())
+            ? 'That account already exists' : null),
+        });
+        if (next === null) {
+          reopen();
+          return;
+        }
+        if (next === name) {
+          reopen();
+          return;
+        }
+        configured = await renameAccount(name, next, txs);
+        emitChanged();
+        await reopen();
+        toast('Account renamed');
         return;
       }
-      configured = await removeAccount(name, txs);
-      emitChanged();
-      await reopen();
-      toast('Account deleted');
-    }
-  });
+
+      if (btn.dataset.act === 'delete') {
+        const used = txs.filter((t) => t.account === name).length;
+        const ok = await confirmSheet({
+          title: `Delete "${name}"?`,
+          message: used > 0
+            ? `${used} transaction${used === 1 ? '' : 's'} will move to Cash.`
+            : 'This account is not used yet.',
+          confirmText: 'Delete',
+        });
+        if (!ok) {
+          reopen();
+          return;
+        }
+        configured = await removeAccount(name, txs);
+        emitChanged();
+        await reopen();
+        toast('Account deleted');
+      }
+    });
+  }
 
   openSheet(node);
   draw();

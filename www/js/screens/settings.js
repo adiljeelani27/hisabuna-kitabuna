@@ -42,7 +42,6 @@ export async function renderSettings(root, state) {
 
   root.innerHTML = `
     <h1 class="page-title">Settings</h1>
-    <p class="page-sub">Appearance, security and your data.</p>
 
     <div class="caps-sm" style="margin:18px 0 8px">Names</div>
     <ul class="list">
@@ -71,7 +70,6 @@ export async function renderSettings(root, state) {
       <li class="list-row">
         <div class="grow">
           <div class="list-title">Accounts</div>
-          <div class="list-sub">Cash is the default · add your own bank or wallet names</div>
         </div>
         <button class="btn btn-ghost" style="height:40px;padding:0 16px" id="accounts-manage">Manage</button>
       </li>
@@ -89,14 +87,12 @@ export async function renderSettings(root, state) {
       <li class="list-row">
         <div class="grow">
           <div class="list-title">Payables</div>
-          <div class="list-sub">Remind me to pay</div>
         </div>
         <input type="checkbox" class="switch-check" id="rem-payables" ${reminder.payables ? 'checked' : ''} ${supported ? '' : 'disabled'}>
       </li>
       <li class="list-row">
         <div class="grow">
           <div class="list-title">Receivables</div>
-          <div class="list-sub">Remind me to collect</div>
         </div>
         <input type="checkbox" class="switch-check" id="rem-receivables" ${reminder.receivables ? 'checked' : ''} ${supported ? '' : 'disabled'}>
       </li>
@@ -104,20 +100,18 @@ export async function renderSettings(root, state) {
       <li class="list-row">
         <div class="grow">
           <div class="list-title">Notification permission</div>
-          <div class="list-sub">Needed for reminders when the app is closed</div>
         </div>
         <button class="btn btn-ghost" style="height:40px;padding:0 16px" id="reminder-permission" ${permission === 'granted' ? 'disabled' : ''}>${permission === 'granted' ? 'Allowed' : 'Allow'}</button>
         <button class="btn btn-ghost" style="height:40px;padding:0 16px" id="reminder-test">Test</button>
       </li>` : ''}
     </ul>
-    <p class="list-sub" style="margin:8px 0 0">Reminders fire at the time above on the due date, then daily while overdue. Android may delay them in battery saver.</p>
+    <p class="list-sub" style="margin:8px 0 0">Android may delay reminders in battery saver.</p>
 
     <div class="caps-sm" style="margin:26px 0 8px">Daily check-in</div>
     <ul class="list">
       <li class="list-row">
         <div class="grow">
           <div class="list-title">Daily check-in</div>
-          <div class="list-sub">Ask me if today's transactions are saved</div>
         </div>
         ${checkinOn ? `<input type="time" class="time-input" id="checkin-time" value="${esc(checkin.time)}">` : ''}
         <input type="checkbox" class="switch-check" id="checkin-enabled" ${checkin.enabled ? 'checked' : ''} ${checkinOn ? '' : 'disabled'}>
@@ -130,18 +124,13 @@ export async function renderSettings(root, state) {
         ${checkinOn && checkin.enabled && !checkinStatus.saved ? '<button class="btn btn-ghost" style="height:40px;padding:0 16px" id="checkin-mark">Mark saved</button>' : ''}
       </li>
     </ul>
-    <p class="list-sub" style="margin:8px 0 0">${checkinOn
-      ? checkin.enabled
-        ? `A reminder at ${esc(formatCheckinTime(checkin.time))}, then hourly up to 3 times, until you tap Yes, saved. Android may delay it in battery saver.`
-        : `Daily check-in is off. Saved time: ${esc(formatCheckinTime(checkin.time))}.`
-      : 'Available in the Android app only.'}</p>
 
     <div class="caps-sm" style="margin:26px 0 8px">Security</div>
     <ul class="list">
       <li class="list-row">
         <div class="grow">
           <div class="list-title">PIN lock</div>
-          <div class="list-sub">${pinOn ? 'On · asked at start and after background' : 'Off'}</div>
+          <div class="list-sub">${pinOn ? 'On' : 'Off'}</div>
         </div>
         <button class="btn btn-ghost" style="height:40px;padding:0 16px" id="pin-action">${pinOn ? 'Change' : 'Set PIN'}</button>
         ${pinOn ? '<button class="btn btn-ghost" style="height:40px;padding:0 16px" id="pin-remove">Remove</button>' : ''}
@@ -153,14 +142,12 @@ export async function renderSettings(root, state) {
       <li class="list-row">
         <div class="grow">
           <div class="list-title">Backup</div>
-          <div class="list-sub">Save all transactions, categories and settings as a JSON file</div>
         </div>
         <button class="btn btn-ghost" style="height:40px;padding:0 16px" id="backup-export">Export</button>
       </li>
       <li class="list-row">
         <div class="grow">
           <div class="list-title">Restore</div>
-          <div class="list-sub">Replace everything with a backup file</div>
         </div>
         <button class="btn btn-ghost" style="height:40px;padding:0 16px" id="backup-restore">Restore</button>
       </li>
@@ -189,13 +176,12 @@ export async function renderSettings(root, state) {
   });
 
   // One rename sheet for both sections; the official app name is untouched.
-  const openNameSheet = ({ key, title, hint, defaultValue }) => {
+  const openNameSheet = ({ key, title, defaultValue }) => {
     const current = state[key] || defaultValue;
     const node = el(`
       <form>
         <div class="sheet-handle"></div>
         <h2 class="sheet-title">${esc(title)}</h2>
-        <p class="muted" style="margin-top:-10px">${esc(hint)}</p>
         <div class="field">
           <input type="text" id="name-input" maxlength="30" value="${esc(current)}" autocomplete="off">
         </div>
@@ -228,14 +214,12 @@ export async function renderSettings(root, state) {
   root.querySelector('#name-cashbook').addEventListener('click', () => openNameSheet({
     key: 'appName',
     title: 'Cashbook name',
-    hint: 'Shown in the header and on PDF/Excel reports.',
     defaultValue: DEFAULT_CASHBOOK_NAME,
   }));
 
   root.querySelector('#name-debts').addEventListener('click', () => openNameSheet({
     key: 'debtsName',
     title: 'Liabilities & Receivables name',
-    hint: 'Shown in the header and in the menu.',
     defaultValue: DEFAULT_DEBTS_NAME,
   }));
 

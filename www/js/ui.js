@@ -95,7 +95,7 @@ export function confirmSheet({ title, message, confirmText = 'Delete', danger = 
       <div>
         <div class="sheet-handle"></div>
         <h2 class="sheet-title">${esc(title)}</h2>
-        <p class="muted" style="margin:0 0 4px">${esc(message)}</p>
+        ${message ? `<p class="muted" style="margin:0 0 4px">${esc(message)}</p>` : ''}
         <div class="sheet-actions">
           <button class="btn btn-ghost btn-block" data-act="cancel">Cancel</button>
           <button class="btn ${danger ? 'btn-danger' : 'btn-income'} btn-block" data-act="ok">${esc(confirmText)}</button>

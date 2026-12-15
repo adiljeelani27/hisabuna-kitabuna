@@ -139,6 +139,7 @@ a { color: inherit; }
   flex: none;
 }
 .icon-btn:active { background: var(--surface-2); }
+.icon-btn[hidden] { display: none; }
 .icon-btn svg { width: 26px; height: 26px; display: block; }
 
 /* ---------- small caps labels ---------- */
@@ -459,6 +460,11 @@ a { color: inherit; }
 .chip.add { border-style: dashed; color: var(--ink-soft); }
 .chip .chip-pen { width: 13px; height: 13px; margin-left: 5px; opacity: 0.65; }
 
+/* sort sheet: one small caps heading per criterion, chips for its choices */
+.sort-groups { display: flex; flex-direction: column; gap: 16px; margin-top: 4px; }
+.sort-group-label { color: var(--ink-soft); }
+.sort-group .chips { margin-top: 8px; }
+
 /* inline add / rename rows used inside sheets */
 .inline-editor { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .inline-editor[hidden] { display: none; }
@@ -506,7 +512,6 @@ a { color: inherit; }
 .cat-section { margin-top: 26px; }
 .cat-head { border-bottom: 2px solid var(--ink); padding-bottom: 8px; }
 .section-title { font-size: 20px; font-weight: 700; margin: 0; }
-.cat-note { color: var(--ink-soft); font-size: 14px; margin: 8px 0 12px; }
 .cat-add { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .cat-add .cat-name { flex: 1; min-width: 0; width: auto; }
 .cat-add .btn { height: 50px; padding: 0 18px; flex: none; }
@@ -648,13 +653,14 @@ a { color: inherit; }
 
 /* Two summary panels share the balance block's language: dark = payables,
    lime = receivables, no gap between them. */
-.debt-summary { display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 2px; }
+.debt-summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin: 0 0 2px; }
 .debt-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
+  min-width: 0;
   height: 168px;
   text-align: left;
   padding: 15px 18px 13px;
@@ -672,7 +678,8 @@ a { color: inherit; }
 .debt-card .amount {
   display: flex;
   align-items: baseline;
-  font-size: clamp(24px, 7.4vw, 30px);
+  max-width: 100%;
+  font-size: clamp(26px, 8vw, 32px);
   font-weight: 600;
   letter-spacing: -0.01em;
   white-space: nowrap;

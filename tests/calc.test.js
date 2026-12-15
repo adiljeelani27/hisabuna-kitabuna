@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   summarize, byAccount, inPeriod, filterPeriod,
-  monthlyComparison, sortNewestFirst, resolveCategoryName, barWidths,
+  monthlyComparison, sortNewestFirst, sortTransactions, resolveCategoryName, barWidths,
 } from '../www/js/calc.js';
 
 const tx = (type, amount, extra = {}) => ({
@@ -125,4 +125,31 @@ test('newest first sort', () => {
     tx('income', 3, { date: '2026-12-08', createdAt: 3 }),
   ];
   assert.deepEqual(sortNewestFirst(rows).map((t) => t.amount), [3, 2, 1]);
+});
+
+test('date sort defaults to newest first and can run oldest first', () => {
+  const rows = [
+    tx('income', 1, { id: 'old', date: '2026-12-01', createdAt: 1 }),
+    tx('income', 2, { id: 'new', date: '2026-12-08', createdAt: 2 }),
+  ];
+  assert.deepEqual(sortTransactions(rows).map((t) => t.id), ['new', 'old']);
+  assert.deepEqual(sortTransactions(rows, { key: 'date', dir: 'asc' }).map((t) => t.id), ['old', 'new']);
+});
+
+test('amount, type, account and category sorts keep the newest-first tie-break', () => {
+  const rows = [
+    tx('income', 500, { id: 'a', date: '2026-12-01', account: 'Bank', categoryId: 'c1' }),
+    tx('expense', 900, { id: 'b', date: '2026-12-03', account: 'Cash', categoryId: 'c2' }),
+    tx('income', 900, { id: 'c', date: '2026-12-05', account: 'Easypaisa', categoryId: 'c1' }),
+  ];
+  const categories = [{ id: 'c1', name: 'Salary' }, { id: 'c2', name: 'Food' }];
+  assert.deepEqual(sortTransactions(rows, { key: 'amount', dir: 'desc' }).map((t) => t.id), ['c', 'b', 'a']);
+  assert.deepEqual(sortTransactions(rows, { key: 'amount', dir: 'asc' }).map((t) => t.id), ['a', 'c', 'b']);
+  assert.deepEqual(sortTransactions(rows, { key: 'type', dir: 'asc' }).map((t) => t.id), ['c', 'a', 'b']);
+  assert.deepEqual(sortTransactions(rows, { key: 'type', dir: 'desc' }).map((t) => t.id), ['b', 'c', 'a']);
+  assert.deepEqual(
+    sortTransactions(rows, { key: 'account', account: 'Easypaisa' }, { accounts: ['Cash', 'Bank', 'Easypaisa'] }).map((t) => t.id),
+    ['c', 'b', 'a'],
+  );
+  assert.deepEqual(sortTransactions(rows, { key: 'category', dir: 'asc' }, { categories }).map((t) => t.id), ['b', 'c', 'a']);
 });

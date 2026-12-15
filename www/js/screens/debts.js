@@ -4,7 +4,7 @@
 
 import {
   KIND_META, debtInfo, summarizeDebts, sortDebts, filterDebts,
-  dueLabel, isOverdue, overdueDays, paymentError, validateDebtInput, todayStr,
+  dueLabel, isOverdue, paymentError, validateDebtInput, todayStr,
 } from '../debts.js';
 import { statusTag, dueState } from '../debt-view.js';
 import {
@@ -67,7 +67,7 @@ async function confirmDeleteDebt(record) {
     title: `Delete "${record.person}"?`,
     message: payments > 0
       ? `${payments} payment${payments === 1 ? '' : 's'} will be removed too, with ${payments === 1 ? 'its' : 'their'} account transaction${payments === 1 ? '' : 's'}.`
-      : 'This record has no payments.',
+      : '',
     confirmText: 'Delete',
   });
   if (!ok) return false;
@@ -84,6 +84,20 @@ async function confirmDeleteDebt(record) {
 
 function emitChanged() {
   document.dispatchEvent(new Event('cashbook:data-changed'));
+}
+
+// The summary cards have a fixed height and half the screen width. Start from
+// the CSS size and step down only when a long number would overflow.
+export function fitCardAmounts(root = document) {
+  for (const amount of root.querySelectorAll('.debt-card .amount')) {
+    amount.style.fontSize = '';
+    const base = parseFloat(getComputedStyle(amount).fontSize) || 30;
+    let size = base;
+    while (size > 15 && amount.scrollWidth > amount.clientWidth + 1) {
+      size -= 1;
+      amount.style.fontSize = `${size}px`;
+    }
+  }
 }
 
 // 09:00 -> 9:00 AM, used in the reminder rows.
@@ -108,7 +122,7 @@ export function renderDebts(root, state) {
   const byId = new Map(records.map((r) => [r.id, r]));
   const summary = summarizeDebts(records);
   const sideLabel = ui.kind === 'all' ? 'records' : KIND_META[ui.kind].plural.toLowerCase();
-  const rows = sortDebts(filterDebts(records, { kind: ui.kind, status: ui.status, query: ui.query, today }));
+  const rows = sortDebts(filterDebts(records, { kind: ui.kind, status: ui.status, query: ui.query, today }), state.sortDebts);
 
   const card = (kind) => {
     const m = KIND_META[kind];
@@ -164,10 +178,7 @@ export function renderDebts(root, state) {
     </div>` : ''}
 
     ${rows.length === 0
-      ? `<div class="empty-state"><strong>Nothing here</strong>${
-          ui.query || ui.status !== 'all'
-            ? 'No record matches this filter.'
-            : `Add a ${ui.kind === 'all' ? 'payable or receivable' : ui.kind} to start tracking.`}</div>`
+      ? `<div class="empty-state"><strong>Nothing here</strong></div>`
       : `<ul class="debt-list">
           ${rows.map((record) => {
             const info = debtInfo(record);
@@ -205,6 +216,12 @@ export function renderDebts(root, state) {
       <button class="btn btn-income" id="debt-add-receivable">+ Receivable</button>
     </div>
   `;
+
+  // Long amounts shrink until they fit the card instead of clipping.
+  fitCardAmounts(root);
+  document.fonts?.ready.then(() => {
+    if (!root.hidden) fitCardAmounts(root);
+  }).catch(() => {});
 
   root.querySelectorAll('[data-card]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -361,7 +378,7 @@ export async function openDebtForm({ kind = 'payable', record = null, state }) {
       <label class="switch-row">
         <span>
           <span class="switch-title">Reminder</span>
-          <span class="list-sub">${esc(timeLabel(reminderSettings.time))} on the due date, then daily while overdue</span>
+          <span class="list-sub">${esc(timeLabel(reminderSettings.time))}</span>
         </span>
         <input type="checkbox" id="debt-reminder" ${!record || record.reminder !== false ? 'checked' : ''}>
       </label>
@@ -460,12 +477,11 @@ export async function openDebtDetail(id, state, preset = null) {
       </div>
 
       ${record.note ? `<p class="debt-note">${esc(record.note)}</p>` : ''}
-      ${overdue ? `<p class="debt-note overdue-note">${overdueDays(record, today)} day${overdueDays(record, today) === 1 ? '' : 's'} overdue.</p>` : ''}
 
       <div class="debt-actions">
         ${info.remaining > 0
           ? `<button class="btn ${record.kind === 'payable' ? 'btn-expense' : 'btn-income'} btn-block" id="debt-settle">${esc(meta.action)}</button>`
-          : `<div class="debt-done">Fully settled. Its payment history stays below.</div>`}
+          : ''}
         <div class="debt-action-row">
           <button class="btn btn-ghost btn-block" id="debt-edit">Edit</button>
           <button class="btn btn-ghost btn-block" id="debt-delete">Delete</button>
@@ -587,10 +603,6 @@ export async function openSettleSheet(record, state) {
         <label class="field-label caps-sm" for="settle-note">Note (optional)</label>
         <input type="text" id="settle-note" maxlength="120" placeholder="Reference or remark" autocomplete="off">
       </div>
-
-      <p class="muted">${record.kind === 'payable'
-        ? `This deducts the amount from the selected account.`
-        : 'This adds the amount to the selected account.'}</p>
 
       <div class="sheet-actions">
         <button type="button" class="btn btn-ghost btn-block" id="settle-cancel">Cancel</button>

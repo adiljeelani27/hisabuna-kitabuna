@@ -113,14 +113,35 @@ test('search matches the person name, case-insensitively', () => {
   assert.deepEqual(found.map((r) => r.id), ['a']);
 });
 
-test('sorting puts open records first by due date, settled last', () => {
+test('default sort is chronological newest first; settling never moves a row', () => {
   const records = [
-    record({ id: 'done', dueDate: '2026-01-01', payments: [pay(5000)] }),
-    record({ id: 'nodue' }),
-    record({ id: 'later', dueDate: '2026-12-20' }),
-    record({ id: 'soon', dueDate: '2026-12-12' }),
+    record({ id: 'old', date: '2026-12-01', createdAt: 1 }),
+    record({ id: 'mid', date: '2026-12-02', createdAt: 2 }),
+    record({ id: 'new', date: '2026-12-03', createdAt: 3 }),
   ];
-  assert.deepEqual(sortDebts(records).map((r) => r.id), ['soon', 'later', 'nodue', 'done']);
+  assert.deepEqual(sortDebts(records).map((r) => r.id), ['new', 'mid', 'old']);
+  assert.deepEqual(sortDebts(records, { key: 'date', dir: 'asc' }).map((r) => r.id), ['old', 'mid', 'new']);
+
+  const settled = records.map((r) => (r.id === 'mid' ? { ...r, payments: [pay(5000)] } : r));
+  assert.deepEqual(sortDebts(settled).map((r) => r.id), ['new', 'mid', 'old']);
+});
+
+test('amount, type, status, due and name sorts each keep a date tie-break', () => {
+  const records = [
+    record({ id: 'a', kind: 'payable', person: 'Zara', amount: 100, date: '2026-12-01', createdAt: 1, dueDate: '2026-12-20' }),
+    record({ id: 'b', kind: 'receivable', person: 'Ahmed', amount: 900, date: '2026-12-02', createdAt: 2 }),
+    record({ id: 'c', kind: 'payable', person: 'Bilal', amount: 500, date: '2026-12-03', createdAt: 3, dueDate: '2026-12-10', payments: [pay(500)] }),
+  ];
+  assert.deepEqual(sortDebts(records, { key: 'amount', dir: 'desc' }).map((r) => r.id), ['b', 'c', 'a']);
+  assert.deepEqual(sortDebts(records, { key: 'amount', dir: 'asc' }).map((r) => r.id), ['a', 'c', 'b']);
+  assert.deepEqual(sortDebts(records, { key: 'type', dir: 'asc' }).map((r) => r.id), ['c', 'a', 'b']);
+  assert.deepEqual(sortDebts(records, { key: 'type', dir: 'desc' }).map((r) => r.id), ['b', 'c', 'a']);
+  assert.deepEqual(sortDebts(records, { key: 'status', dir: 'asc' }).map((r) => r.id), ['b', 'a', 'c']);
+  assert.deepEqual(sortDebts(records, { key: 'status', dir: 'desc' }).map((r) => r.id), ['c', 'b', 'a']);
+  assert.deepEqual(sortDebts(records, { key: 'due', dir: 'asc' }).map((r) => r.id), ['c', 'a', 'b']);
+  assert.deepEqual(sortDebts(records, { key: 'due', dir: 'desc' }).map((r) => r.id), ['a', 'c', 'b']);
+  assert.deepEqual(sortDebts(records, { key: 'name', dir: 'asc' }).map((r) => r.id), ['b', 'c', 'a']);
+  assert.deepEqual(sortDebts(records, { key: 'name', dir: 'desc' }).map((r) => r.id), ['a', 'c', 'b']);
 });
 
 test('payment validation rejects blanks, decimals, zero, overpay and settled', () => {

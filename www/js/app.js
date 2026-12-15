@@ -15,9 +15,10 @@ import { renderCategories } from './screens/categories.js';
 import { renderReports } from './screens/reports.js';
 import { renderSettings } from './screens/settings.js';
 import { openSearchSheet } from './screens/search.js';
+import { openTxSortSheet, openDebtSortSheet, DEFAULT_TX_SORT, DEFAULT_DEBT_SORT } from './screens/sort.js';
 import { openTransactionSheet } from './screens/transaction.js';
 import { openAccountsSheet } from './screens/accounts.js';
-import { renderDebts, openDebtDetail, prepareDebtFromNotification } from './screens/debts.js';
+import { renderDebts, openDebtDetail, prepareDebtFromNotification, fitCardAmounts } from './screens/debts.js';
 import { hasPin, promptPin, verifyPin } from './pin.js';
 
 const state = {
@@ -29,6 +30,8 @@ const state = {
   debtsName: DEFAULT_DEBTS_NAME,
   period: 'all',
   screen: 'dashboard',
+  sortTx: DEFAULT_TX_SORT,
+  sortDebts: DEFAULT_DEBT_SORT,
 };
 
 const screens = {
@@ -190,6 +193,7 @@ function render() {
   applyBrand();
   for (const [name, node] of Object.entries(screens)) node.hidden = name !== state.screen;
   $('#action-bar').hidden = state.screen !== 'dashboard';
+  $('#btn-sort').hidden = state.screen !== 'dashboard' && state.screen !== 'debts';
   if (state.screen === 'dashboard') renderDashboard(screens.dashboard, state);
   else if (state.screen === 'categories') renderCategories(screens.categories, state);
   else if (state.screen === 'reports') renderReports(screens.reports, state);
@@ -333,7 +337,19 @@ async function boot() {
       openSectionMenu();
     }
   });
-  $('#btn-search').addEventListener('click', () => openSearchSheet(state));
+  $('#btn-sort').addEventListener('click', () => {
+    if (state.screen === 'dashboard') {
+      openTxSortSheet(state, (sort) => {
+        state.sortTx = sort;
+        render();
+      });
+    } else if (state.screen === 'debts') {
+      openDebtSortSheet(state, (sort) => {
+        state.sortDebts = sort;
+        render();
+      });
+    }
+  });
   $('#btn-income').addEventListener('click', () => {
     if (state.screen !== 'dashboard') showScreen('dashboard');
     openTransactionSheet({ type: 'income' });
@@ -369,6 +385,7 @@ async function boot() {
     brandFrame = requestAnimationFrame(() => {
       brandFrame = 0;
       applyBrand();
+      if (state.screen === 'debts') fitCardAmounts(screens.debts);
     });
   });
 

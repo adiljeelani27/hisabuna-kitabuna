@@ -1,7 +1,7 @@
 // Search and filter sheet, opened from the right header icon. One box covers
 // the cashbook transactions and the Liabilities & Receivables records.
 
-import { resolveCategoryName, sortNewestFirst } from '../calc.js';
+import { resolveCategoryName, sortTransactions } from '../calc.js';
 import { withUsed } from '../accounts.js';
 import { debtInfo, statusLabel, sortDebts, dueLabel, todayStr } from '../debts.js';
 import { dueState } from '../debt-view.js';
@@ -74,7 +74,10 @@ export function openSearchSheet(state) {
     const debtType = (filters.type === 'all' || filters.type === 'payable' || filters.type === 'receivable')
       && filters.categoryId === 'all' && filters.account === 'all';
 
-    currentTx = !txType ? [] : sortNewestFirst(state.transactions).filter((t) => {
+    currentTx = !txType ? [] : sortTransactions(state.transactions, state.sortTx, {
+      accounts: state.accounts,
+      categories: state.categories,
+    }).filter((t) => {
       if (filters.type !== 'all' && t.type !== filters.type) return false;
       if (filters.categoryId !== 'all' && t.categoryId !== filters.categoryId) return false;
       if (filters.account !== 'all' && t.account !== filters.account) return false;
@@ -96,7 +99,7 @@ export function openSearchSheet(state) {
         if (!hay.toLowerCase().includes(text)) return false;
       }
       return true;
-    }));
+    }), state.sortDebts);
 
     const txHTML = currentTx.map((t) => {
       const name = resolveCategoryName(t.categoryId, state.categories);

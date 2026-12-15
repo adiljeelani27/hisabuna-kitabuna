@@ -41,6 +41,24 @@ Build order. Tick an item only after its tests pass and it is committed.
       section row, 168px summary cards, name + grey date subtitle + plain
       signed amount rows, no HISTORY/NET row, two-line header for the long
       default section name; cashbook screen untouched)
+- [x] 19. Sorting (Cashbook and L&R): every ledger is chronological by its own
+      date, newest first, so settling or part-paying never moves a row. The
+      header search button became a Sort button with one sheet of grouped
+      choices - date/time, amount, type, payment status, account, plus category
+      (cashbook) and due date/name (L&R). Choices combine with a date tie-break
+      and never touch the stored records. Shared code in `calc.js`
+      (`sortTransactions`), `debts.js` (`sortDebts`) and `screens/sort.js`;
+      covered by tests and the `sort` CDP scenario.
+- [x] 20. Balance-card Accounts sheet is read-only: names, balances and the
+      all-time total only. Sidebar -> Accounts still adds, renames and deletes
+      exactly as before, and both read the same balances.
+- [x] 21. Payables/Receivables card amounts start slightly larger (26-32px) and
+      shrink per card to fit, so a huge amount never clips.
+- [x] 22. Text cleanup: helper/description lines removed across dashboard, L&R,
+      categories, reports, settings, accounts and the sheets. Warnings and
+      confirmations stay.
+- [x] 23. Daily check-in wording: "Today's transactions saved?" with a single
+      "Yes, Saved" action, in the notification and in the in-app sheet.
 
 ## Release
 - [x] Debug APK -> release/Cashbook-debug.apk

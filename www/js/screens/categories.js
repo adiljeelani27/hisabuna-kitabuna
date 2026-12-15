@@ -11,8 +11,8 @@ function emitChanged() {
 }
 
 const SIDES = [
-  ['income', 'Income', 'Where your money comes from.'],
-  ['expense', 'Expense', 'Where your money goes.'],
+  ['income', 'Income'],
+  ['expense', 'Expense'],
 ];
 
 export async function renderCategories(root, state) {
@@ -36,7 +36,7 @@ export async function renderCategories(root, state) {
       </li>`;
   };
 
-  const sectionHTML = ([type, title, note]) => {
+  const sectionHTML = ([type, title]) => {
     const list = state.categories.filter((c) => c.type === type);
     return `
       <section class="cat-section" data-type="${type}">
@@ -44,7 +44,6 @@ export async function renderCategories(root, state) {
           <h2 class="section-title">${title}</h2>
           <span class="caps">${list.length}</span>
         </div>
-        <p class="cat-note">${note}</p>
         <form class="field cat-add" data-type="${type}">
           <input type="text" class="cat-name" placeholder="New ${title.toLowerCase()} category"
             maxlength="40" autocomplete="off" aria-label="New ${title.toLowerCase()} category">
@@ -58,7 +57,6 @@ export async function renderCategories(root, state) {
 
   root.innerHTML = `
     <h1 class="page-title">Categories</h1>
-    <p class="page-sub">Income and expense categories stay separate.</p>
     ${SIDES.map(sectionHTML).join('')}
   `;
 

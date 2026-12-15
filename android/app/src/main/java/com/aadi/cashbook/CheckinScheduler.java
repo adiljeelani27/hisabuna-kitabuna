@@ -51,7 +51,6 @@ final class CheckinScheduler {
         if (manager == null) return;
         NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID, "Daily check-in", NotificationManager.IMPORTANCE_HIGH);
-        channel.setDescription("Asks once a day whether today's transactions are saved");
         manager.createNotificationChannel(channel);
     }
 

@@ -16,7 +16,7 @@ export function renderReports(root, state) {
 
   root.innerHTML = `
     <h1 class="page-title">Reports</h1>
-    <p class="page-sub">${esc(periodLabel(state.period))} · 6-month comparison</p>
+    <p class="page-sub">${esc(periodLabel(state.period))}</p>
 
     <nav class="tabs" aria-label="Period" style="padding-top:0">
       ${periodTabsHTML(state.period)}
@@ -60,7 +60,6 @@ export function renderReports(root, state) {
 
     <div class="row-between history-head" style="margin-top:26px">
       <span class="caps">Export</span>
-      <span class="caps">Always light</span>
     </div>
     <div style="display:flex;gap:12px;margin-top:14px">
       <button class="btn btn-ghost btn-block" id="export-pdf">PDF</button>

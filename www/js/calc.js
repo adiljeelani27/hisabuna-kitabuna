@@ -44,10 +44,56 @@ export function filterPeriod(txs, period, ref = new Date()) {
   return txs.filter((t) => inPeriod(t.date, period, ref));
 }
 
+// Chronological tie-break used by every sort, so equal values still land in a
+// predictable order. Newest first unless `dir` is 'asc'.
+function compareDate(a, b, dir = 'desc') {
+  const sign = dir === 'asc' ? 1 : -1;
+  if (a.date !== b.date) return a.date < b.date ? -sign : sign;
+  const ac = a.createdAt || 0;
+  const bc = b.createdAt || 0;
+  if (ac !== bc) return ac < bc ? -sign : sign;
+  return 0;
+}
+
+function rank(value, order) {
+  const index = order.indexOf(value);
+  return index === -1 ? order.length : index;
+}
+
+// Sort the cashbook history. `mode` is a small plain object so it can live in
+// app state: { key: 'date'|'amount'|'type'|'account'|'category', dir, account }.
+// Every mode falls back to newest-first chronological order for ties.
+export function sortTransactions(txs, mode = {}, { accounts = [], categories = [] } = {}) {
+  const { key = 'date', dir = 'desc' } = mode || {};
+  const accountOrder = accounts.slice();
+  const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
+  return txs.slice().sort((a, b) => {
+    if (key === 'amount' && a.amount !== b.amount) {
+      return dir === 'asc' ? a.amount - b.amount : b.amount - a.amount;
+    }
+    if (key === 'type' && a.type !== b.type) {
+      const order = dir === 'asc' ? ['income', 'expense'] : ['expense', 'income'];
+      return rank(a.type, order) - rank(b.type, order);
+    }
+    if (key === 'account') {
+      const first = mode.account || accountOrder[0] || 'Cash';
+      const order = [first, ...accountOrder.filter((name) => name !== first)];
+      const left = rank(a.account || 'Cash', order);
+      const right = rank(b.account || 'Cash', order);
+      if (left !== right) return left - right;
+    }
+    if (key === 'category') {
+      const left = categoryNames.get(a.categoryId) || 'Uncategorized';
+      const right = categoryNames.get(b.categoryId) || 'Uncategorized';
+      const cmp = left.localeCompare(right, undefined, { sensitivity: 'base' });
+      if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
+    }
+    return compareDate(a, b, key === 'date' ? dir : 'desc');
+  });
+}
+
 export function sortNewestFirst(txs) {
-  return txs.slice().sort((a, b) =>
-    a.date === b.date ? (b.createdAt || 0) - (a.createdAt || 0) : (a.date < b.date ? 1 : -1)
-  );
+  return sortTransactions(txs);
 }
 
 // Totals for one list of transactions.

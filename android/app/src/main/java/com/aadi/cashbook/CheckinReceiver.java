@@ -12,7 +12,7 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
 // Posts the daily check-in when its alarm fires. Tapping the body opens the app
-// (which asks the same question in a sheet); the "Yes, saved" action confirms
+// (which asks the same question in a sheet); the "Yes, Saved" action confirms
 // the day without opening the app.
 public class CheckinReceiver extends BroadcastReceiver {
 
@@ -59,28 +59,16 @@ public class CheckinReceiver extends BroadcastReceiver {
         PendingIntent savedIntent = PendingIntent.getBroadcast(
                 context, notificationId ^ 0x5a5a, saved, flags);
 
-        int alertNumber = CheckinScheduler.usedAlerts(context, date) + 1;
-        String body;
-        if (alertNumber <= 1) {
-            body = "Tap Yes, saved when today's entries are done. We will ask hourly up to 3 times.";
-        } else if (alertNumber == 2) {
-            body = "Still not confirmed. Tap Yes, saved once today's transactions are done.";
-        } else {
-            body = "Last reminder today. Tap Yes, saved once today's transactions are done.";
-        }
-
         NotificationCompat.Builder builder =
                 new NotificationCompat.Builder(context, CheckinScheduler.CHANNEL_ID)
                         .setSmallIcon(R.drawable.ic_stat_cashbook)
-                        .setContentTitle("Are today's transactions saved?")
-                        .setContentText(body)
-                        .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                        .setContentTitle("Today's transactions saved?")
                         .setPriority(NotificationCompat.PRIORITY_HIGH)
                         .setCategory(NotificationCompat.CATEGORY_REMINDER)
                         .setOnlyAlertOnce(false)
                         .setAutoCancel(true)
                         .setContentIntent(contentIntent)
-                        .addAction(0, "Yes, saved", savedIntent);
+                        .addAction(0, "Yes, Saved", savedIntent);
 
         try {
             NotificationManagerCompat.from(context).notify(notificationId, builder.build());

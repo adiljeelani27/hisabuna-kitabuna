@@ -175,3 +175,16 @@ master prompt and the dashboard screenshot. Each line says what I chose.
     that does not fit - so the long "Liabilities & Receivables" no longer
     shrinks to a thin 17px line. It re-fits after a rotation. The cashbook
     screen itself was not changed.
+32. **Sorting is per session**: the chosen sort lives in memory only, so each
+    launch starts on Newest First. Picking a sort applies instantly and the
+    sheet closes; no record is rewritten. The same choice drives the cashbook
+    dashboard, the search results and L&R (each ledger keeps its own). Rows tie
+    on date and fall back to creation order, which is why marking a debt paid
+    or part-paid keeps the row in place - the status is not part of the
+    chronological order, only of the Payment Status sort. Category (cashbook)
+    and Due date / Name (L&R) were added because they are the only other
+    columns the app actually stores.
+33. **Two Accounts sheets, one ledger**: the balance card opens a read-only
+    copy (names, balances, all-time total). Sidebar -> Accounts keeps the
+    management version with Add, Rename and Delete. Both read the same
+    balances, so they cannot drift.

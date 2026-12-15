@@ -154,21 +154,52 @@ export function isKnownFilter(status) {
   return FILTERS.includes(status);
 }
 
-// Date order: settled records sink to the bottom, the rest come soonest-due
-// first (no due date last), newest first when the dates match.
-export function sortDebts(records) {
-  const weight = (record) => {
-    const info = debtInfo(record);
-    if (info.settled) return [2, 0];
-    if (!record.dueDate) return [1, 0];
-    return [0, parseDay(record.dueDate).getTime()];
-  };
+// Chronological order for equal values. Settling or part-paying a record never
+// changes its date or createdAt, so its row stays put under the default sort.
+function compareDate(a, b, dir = 'desc') {
+  const sign = dir === 'asc' ? 1 : -1;
+  if (a.date !== b.date) return a.date < b.date ? -sign : sign;
+  const ac = a.createdAt || 0;
+  const bc = b.createdAt || 0;
+  if (ac !== bc) return ac < bc ? -sign : sign;
+  return 0;
+}
+
+function statusRank(record) {
+  return debtInfo(record).status === 'settled' ? 1 : 0;
+}
+
+// Default is chronological, newest first. `mode` is a plain object kept in app
+// state: { key: 'date'|'amount'|'type'|'status'|'due'|'name', dir }.
+// Every non-date mode still breaks ties by newest first.
+export function sortDebts(records, mode = {}) {
+  const { key = 'date', dir = 'desc' } = mode || {};
   return records.slice().sort((a, b) => {
-    const wa = weight(a);
-    const wb = weight(b);
-    if (wa[0] !== wb[0]) return wa[0] - wb[0];
-    if (wa[1] !== wb[1]) return wa[1] - wb[1];
-    return (b.createdAt || 0) - (a.createdAt || 0);
+    if (key === 'amount') {
+      const left = debtInfo(a).amount;
+      const right = debtInfo(b).amount;
+      if (left !== right) return dir === 'asc' ? left - right : right - left;
+    } else if (key === 'type' && a.kind !== b.kind) {
+      const order = dir === 'asc' ? ['payable', 'receivable'] : ['receivable', 'payable'];
+      return order.indexOf(a.kind) - order.indexOf(b.kind);
+    } else if (key === 'status') {
+      const left = statusRank(a);
+      const right = statusRank(b);
+      if (left !== right) return dir === 'asc' ? left - right : right - left;
+    } else if (key === 'due') {
+      const left = a.dueDate || '';
+      const right = b.dueDate || '';
+      // Undated records always stay at the bottom.
+      if (!left && right) return 1;
+      if (left && !right) return -1;
+      if (left && right && left !== right) {
+        return dir === 'asc' ? (left < right ? -1 : 1) : (left < right ? 1 : -1);
+      }
+    } else if (key === 'name') {
+      const cmp = String(a.person).localeCompare(String(b.person), undefined, { sensitivity: 'base' });
+      if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
+    }
+    return compareDate(a, b, key === 'date' ? dir : 'desc');
   });
 }
 

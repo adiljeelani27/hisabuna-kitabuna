@@ -177,16 +177,19 @@ const scenarios = {
         return { answer: await answer, closed: document.querySelector('#sheet-backdrop').hidden };
       })()`);
 
-      // tapping the big balance digits opens the accounts sheet (Cash by default)
+      // tapping the big balance digits opens the read-only accounts sheet
       results.accountsTap = await evaluate(`(async () => {
         document.querySelector('.balance-hit').click();
         await new Promise(r => setTimeout(r, 300));
         const title = document.querySelector('#sheet .sheet-title')?.innerText;
         const rows = [...document.querySelectorAll('#sheet #acc-list .list-row')].map((r) => r.dataset.name);
+        const total = document.querySelector('#sheet #acc-total')?.innerText;
+        const editButtons = document.querySelectorAll('#sheet #acc-list [data-act]').length;
+        const addField = Boolean(document.querySelector('#sheet #acc-name, #sheet #acc-add'));
         const fabGone = !document.querySelector('.fab');
         const ui = await import('./js/ui.js');
         ui.closeSheet();
-        return { title, rows, fabGone };
+        return { title, rows, total, editButtons, addField, fabGone };
       })()`);
 
       // edit the newest row (the expense) and change its amount
@@ -204,15 +207,18 @@ const scenarios = {
         };
       })()`);
 
-      // search and filter sheet
+      // search and filter sheet (still reachable from the drawer)
       results.search = await evaluate(`(async () => {
-        document.querySelector('#btn-search').click();
-        await new Promise(r => setTimeout(r, 200));
+        document.querySelector('#btn-menu').click();
+        await new Promise(r => setTimeout(r, 120));
+        document.querySelector('[data-nav="search"]').click();
+        await new Promise(r => setTimeout(r, 250));
         const count = document.querySelector('#result-count').innerText;
         document.querySelector('#q').value = 'groceries';
         document.querySelector('#q').dispatchEvent(new Event('input', { bubbles: true }));
         const filtered = document.querySelector('#result-count').innerText;
-        document.querySelector('#sheet-backdrop').hidden = true;
+        const ui = await import('./js/ui.js');
+        ui.closeSheet();
         return { count, filtered };
       })()`);
 
@@ -304,55 +310,80 @@ const scenarios = {
   },
 
   // Cash is the default account; the user adds, selects, renames and removes
-  // the rest, and transactions follow a rename.
+  // the rest from Sidebar -> Accounts, and transactions follow a rename. The
+  // balance-card sheet stays read-only but shows the same balances.
   accounts: {
     colorScheme: 'light',
     async run({ evaluate }) {
       return await evaluate(`(async () => {
         const out = {};
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const openManage = async () => {
+          document.querySelector('#btn-menu').click();
+          await wait(150);
+          document.querySelector('[data-accounts]').click();
+          await wait(300);
+        };
+        const rows = () => [...document.querySelectorAll('#acc-list .list-row')].map(r => r.dataset.name);
+        const ui = await import('./js/ui.js');
+
         document.querySelector('#btn-expense').click();
-        await new Promise(r => setTimeout(r, 300));
+        await wait(300);
         out.defaultAccount = document.querySelector('#acc-chips .chip.active').innerText.trim();
         document.querySelector('#tx-amount').value = '700';
         document.querySelector('#sheet form').requestSubmit();
-        await new Promise(r => setTimeout(r, 450));
+        await wait(450);
 
-        document.querySelector('.balance-hit').click();
-        await new Promise(r => setTimeout(r, 300));
-        out.initialRows = [...document.querySelectorAll('#acc-list .list-row')].map(r => r.dataset.name);
+        await openManage();
+        out.initialRows = rows();
         out.cashTag = document.querySelector('#acc-list .tag')?.innerText.trim();
+        out.manageAdd = Boolean(document.querySelector('#acc-add'));
 
         document.querySelector('#acc-name').value = 'HBL';
         document.querySelector('#acc-add').click();
-        await new Promise(r => setTimeout(r, 350));
-        out.afterAdd = [...document.querySelectorAll('#acc-list .list-row')].map(r => r.dataset.name);
-
-        const ui = await import('./js/ui.js');
+        await wait(350);
+        out.afterAdd = rows();
         ui.closeSheet();
+
         document.querySelector('#btn-income').click();
-        await new Promise(r => setTimeout(r, 300));
+        await wait(300);
         out.formAccounts = [...document.querySelectorAll('#acc-chips .chip')].map(c => c.innerText.trim());
         [...document.querySelectorAll('#acc-chips .chip')].find(c => c.innerText.trim() === 'HBL').click();
         document.querySelector('#tx-amount').value = '2000';
         document.querySelector('#sheet form').requestSubmit();
-        await new Promise(r => setTimeout(r, 450));
+        await wait(450);
 
+        // The balance card opens a read-only copy of the same ledger.
         document.querySelector('.balance-hit').click();
-        await new Promise(r => setTimeout(r, 300));
-        document.querySelector('#acc-list .list-row[data-name="HBL"] [data-act="rename"]').click();
-        await new Promise(r => setTimeout(r, 300));
-        document.querySelector('#input-sheet-value').value = 'Meezan';
-        document.querySelector('#sheet form').requestSubmit();
-        await new Promise(r => setTimeout(r, 700));
-        out.afterRename = [...document.querySelectorAll('#acc-list .list-row')].map(r => r.dataset.name);
-        out.meezanBalance = document.querySelector('#acc-list .list-row[data-name="Meezan"] .list-amount')?.innerText.trim();
-        out.oldNameLeft = [...document.querySelectorAll('.tx-sub')].some(n => n.innerText.includes('HBL'));
+        await wait(300);
+        out.readOnly = {
+          rows: rows(),
+          balances: [...document.querySelectorAll('#acc-list .list-row')].map(r => ({
+            name: r.dataset.name,
+            amount: r.querySelector('.list-amount').innerText.trim(),
+          })),
+          total: document.querySelector('#acc-total').innerText.trim(),
+          actions: document.querySelectorAll('#acc-list [data-act]').length,
+          add: Boolean(document.querySelector('#acc-add, #acc-name')),
+        };
         ui.closeSheet();
 
+        await openManage();
+        out.manageActions = document.querySelectorAll('#acc-list [data-act]').length;
+        document.querySelector('#acc-list .list-row[data-name="HBL"] [data-act="rename"]').click();
+        await wait(300);
+        document.querySelector('#input-sheet-value').value = 'Meezan';
+        document.querySelector('#sheet form').requestSubmit();
+        await wait(700);
+        out.afterRename = rows();
+        out.meezanBalance = document.querySelector('#acc-list .list-row[data-name="Meezan"] .list-amount')?.innerText.trim();
+        ui.closeSheet();
+        out.oldNameLeft = [...document.querySelectorAll('.tx-sub')].some(n => n.innerText.includes('HBL'));
+
         document.querySelector('#btn-menu').click();
-        await new Promise(r => setTimeout(r, 150));
+        await wait(150);
         document.querySelector('[data-accounts]').click();
-        await new Promise(r => setTimeout(r, 300));
+        await wait(300);
         out.drawerOpened = document.querySelector('#sheet .sheet-title')?.innerText;
         ui.closeSheet();
         return out;
@@ -1048,7 +1079,12 @@ const scenarios = {
         await wait(500);
 
         const result = {};
-        const open = async () => { document.querySelector('#btn-search').click(); await wait(300); };
+        const open = async () => {
+          document.querySelector('#btn-menu').click();
+          await wait(120);
+          document.querySelector('[data-nav="search"]').click();
+          await wait(300);
+        };
         await open();
         result.chips = [...document.querySelectorAll('#type-chips .chip')].map(c => c.innerText.trim());
         result.all = {
@@ -1101,7 +1137,10 @@ const scenarios = {
           names: [...res().querySelectorAll('.tx-row .tx-name')].map(n => n.innerText.trim()),
           debtRows: res().querySelectorAll('.debt-row').length,
         };
-        result.icon = Boolean(document.querySelector('#btn-search svg circle'));
+        result.sortButton = {
+          exists: Boolean(document.querySelector('#btn-sort')),
+          searchGone: !document.querySelector('#btn-search'),
+        };
         // Back to everything so the screenshot shows both result groups.
         document.querySelector('[data-type="all"]').click();
         await wait(300);
@@ -1113,6 +1152,248 @@ const scenarios = {
       return {
         ...out,
         __files: [{ name: 'screen-search-all.png', base64: shot.data }],
+        __dir: 'screens',
+      };
+    },
+  },
+
+  // Sorting on both ledgers, chronological defaults, a settled row keeping its
+  // place, responsive card amounts, and the two Accounts sheets staying in sync.
+  sort: {
+    colorScheme: 'light',
+    async run({ evaluate, send }) {
+      const out = await evaluate(`(async () => {
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const db = await import('./js/db.js');
+        const store = await import('./js/debt-store.js');
+        const ui = await import('./js/ui.js');
+        const day = (offset) => {
+          const d = new Date();
+          d.setDate(d.getDate() + offset);
+          return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        };
+        const cats = await db.listCategories();
+        const salary = cats.find(c => c.name === 'Salary');
+        const business = cats.find(c => c.name === 'Business');
+        const groceries = cats.find(c => c.name === 'Groceries');
+        const rent = cats.find(c => c.name === 'Rent');
+
+        await db.setSetting('accounts', ['Cash', 'Bank', 'Easypaisa', 'JazzCash']);
+        await db.add('transactions', { id: 's-t1', type: 'income', amount: 5000, categoryId: salary.id, account: 'Cash', date: day(-3), note: '', createdAt: 1 });
+        await db.add('transactions', { id: 's-t2', type: 'expense', amount: 1500, categoryId: groceries.id, account: 'Bank', date: day(-2), note: '', createdAt: 2 });
+        await db.add('transactions', { id: 's-t3', type: 'income', amount: 900, categoryId: business.id, account: 'Easypaisa', date: day(-1), note: '', createdAt: 3 });
+        await db.add('transactions', { id: 's-t4', type: 'expense', amount: 7000, categoryId: rent.id, account: 'Cash', date: day(0), note: '', createdAt: 4 });
+        await store.createDebt({ kind: 'payable', person: 'Ahmed', amount: 5000, date: day(-3), dueDate: day(2), note: '', reminder: false });
+        await store.createDebt({ kind: 'receivable', person: 'Sana', amount: 3000, date: day(-2), dueDate: '', note: '', reminder: false });
+        await store.createDebt({ kind: 'payable', person: 'Bilal', amount: 1000, date: day(-1), dueDate: day(-1), note: '', reminder: false });
+        await store.createDebt({ kind: 'receivable', person: 'Zara', amount: 7000, date: day(0), dueDate: day(5), note: '', reminder: false });
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await wait(650);
+
+        const result = {};
+        const txNames = () => [...document.querySelectorAll('#screen-dashboard .tx-row .tx-name')].map(n => n.innerText.trim());
+        const debtNames = () => [...document.querySelectorAll('#screen-debts .debt-row .debt-name')].map(n => n.innerText.trim());
+        const openSort = async () => { document.querySelector('#btn-sort').click(); await wait(300); };
+        const sheetInfo = () => ({
+          groups: [...document.querySelectorAll('#sheet .sort-group-label')].map(n => n.innerText.trim()),
+          choices: [...document.querySelectorAll('#sheet .sort-group .chip')].map(n => n.innerText.trim()),
+          active: [...document.querySelectorAll('#sheet .sort-group .chip.active')].map(n => n.innerText.trim()),
+        });
+        const pick = async (label) => {
+          const chip = [...document.querySelectorAll('#sheet .sort-group .chip')].find(c => c.innerText.trim() === label);
+          if (!chip) throw new Error('Missing sort choice: ' + label);
+          chip.click();
+          await wait(450);
+        };
+
+        result.header = {
+          sort: Boolean(document.querySelector('#btn-sort')),
+          search: Boolean(document.querySelector('#btn-search')),
+          label: document.querySelector('#btn-sort')?.getAttribute('aria-label'),
+        };
+        result.dashboardDefault = txNames();
+        await openSort();
+        result.txSheet = sheetInfo();
+        await pick('Highest First');
+        result.byAmount = txNames();
+        await openSort();
+        await pick('Income First');
+        result.byType = txNames();
+        await openSort();
+        await pick('Easypaisa First');
+        result.byAccount = txNames();
+        await openSort();
+        await pick('Oldest First');
+        result.byOldest = txNames();
+        await openSort();
+        await pick('Newest First');
+
+        document.querySelector('#btn-menu').click();
+        await wait(120);
+        document.querySelector('[data-nav="debts"]').click();
+        await wait(500);
+        result.debtsDefault = debtNames();
+        await openSort();
+        result.debtSheet = sheetInfo();
+        await pick('Highest First');
+        result.debtByAmount = debtNames();
+        await openSort();
+        await pick('Payables First');
+        result.debtByType = debtNames();
+        await openSort();
+        await pick('Pending First');
+        result.debtPending = debtNames();
+        await openSort();
+        await pick('Newest First');
+        result.beforeSettle = debtNames();
+
+        const bilalRow = [...document.querySelectorAll('.debt-row')]
+          .find(r => r.querySelector('.debt-name').innerText.trim() === 'Bilal');
+        bilalRow.click();
+        await wait(400);
+        document.querySelector('#debt-settle').click();
+        await wait(350);
+        document.querySelector('#settle-amount').value = '1000';
+        document.querySelector('#sheet form').requestSubmit();
+        await wait(900);
+        ui.closeSheet();
+        await wait(550);
+        result.afterSettle = debtNames();
+        const bilal = [...document.querySelectorAll('.debt-row')]
+          .find(r => r.querySelector('.debt-name').innerText.trim() === 'Bilal');
+        result.bilalStatus = bilal?.querySelector('.status')?.innerText.trim() || '';
+
+        await openSort();
+        await pick('Paid First');
+        result.debtPaid = debtNames();
+        await openSort();
+        await pick('Pending First');
+        result.debtPendingAfter = debtNames();
+        await openSort();
+        await pick('Soonest First');
+        result.debtByDue = debtNames();
+        await openSort();
+        await pick('Newest First');
+
+        result.cardNormalFont = parseFloat(getComputedStyle(
+          document.querySelector('.debt-card.receivable .amount')).fontSize);
+        const zara = (await store.listDebts()).find(d => d.person === 'Zara');
+        await store.updateDebt(zara.id, { amount: 987654321 });
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await wait(650);
+        const huge = document.querySelector('.debt-card.receivable .amount');
+        result.cardHuge = {
+          text: huge.innerText.replace(/\\s+/g, ' ').trim(),
+          fontSize: parseFloat(getComputedStyle(huge).fontSize),
+          width: huge.clientWidth,
+          scroll: huge.scrollWidth,
+          fits: huge.scrollWidth <= huge.clientWidth + 1,
+          height: Math.round(document.querySelector('.debt-card.receivable').getBoundingClientRect().height),
+        };
+        await store.updateDebt(zara.id, { amount: 7000 });
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await wait(650);
+
+        document.querySelector('#btn-menu').click();
+        await wait(120);
+        document.querySelector('#drawer-cashbook').click();
+        await wait(450);
+        document.querySelector('.balance-hit').click();
+        await wait(350);
+        const readOnly = {
+          title: document.querySelector('#sheet .sheet-title')?.innerText,
+          total: document.querySelector('#sheet #acc-total')?.innerText,
+          rows: [...document.querySelectorAll('#sheet #acc-list .list-row')].map(r => ({
+            name: r.dataset.name,
+            amount: r.querySelector('.list-amount').innerText.trim(),
+          })),
+          actions: document.querySelectorAll('#sheet #acc-list [data-act]').length,
+          add: Boolean(document.querySelector('#sheet #acc-add, #sheet #acc-name')),
+        };
+        ui.closeSheet();
+        await wait(200);
+
+        document.querySelector('#btn-menu').click();
+        await wait(120);
+        document.querySelector('[data-accounts]').click();
+        await wait(400);
+        const manage = {
+          title: document.querySelector('#sheet .sheet-title')?.innerText,
+          total: document.querySelector('#sheet #acc-total')?.innerText,
+          rows: [...document.querySelectorAll('#sheet #acc-list .list-row')].map(r => ({
+            name: r.dataset.name,
+            amount: r.querySelector('.list-amount').innerText.trim(),
+          })),
+          actions: document.querySelectorAll('#sheet #acc-list [data-act]').length,
+          add: Boolean(document.querySelector('#sheet #acc-add, #sheet #acc-name')),
+        };
+        ui.closeSheet();
+        await wait(200);
+        result.accounts = {
+          readOnly,
+          manage,
+          sameRows: JSON.stringify(readOnly.rows) === JSON.stringify(manage.rows),
+          sameTotal: readOnly.total === manage.total,
+        };
+
+        document.querySelector('#btn-menu').click();
+        await wait(120);
+        document.querySelector('[data-nav="debts"]').click();
+        await wait(450);
+        result.finalDebts = debtNames();
+        return result;
+      })()`);
+
+      const listShot = await send('Page.captureScreenshot', { format: 'png' });
+      const sheet = await evaluate(`(async () => {
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        document.querySelector('#btn-sort').click();
+        await wait(300);
+        return {
+          groups: [...document.querySelectorAll('#sheet .sort-group-label')].map(n => n.innerText.trim()),
+          active: [...document.querySelectorAll('#sheet .sort-group .chip.active')].map(n => n.innerText.trim()),
+        };
+      })()`);
+      const sortShot = await send('Page.captureScreenshot', { format: 'png' });
+      const extra = await evaluate(`(async () => {
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const ui = await import('./js/ui.js');
+        ui.closeSheet();
+        document.querySelector('#btn-menu').click();
+        await wait(120);
+        document.querySelector('#drawer-cashbook').click();
+        await wait(400);
+        document.querySelector('.balance-hit').click();
+        await wait(350);
+        return {
+          title: document.querySelector('#sheet .sheet-title')?.innerText,
+          total: document.querySelector('#sheet #acc-total')?.innerText,
+          actions: document.querySelectorAll('#sheet #acc-list [data-act]').length,
+          add: Boolean(document.querySelector('#sheet #acc-add, #sheet #acc-name')),
+        };
+      })()`);
+      const accountsShot = await send('Page.captureScreenshot', { format: 'png' });
+      const hidden = await evaluate(`(async () => {
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const ui = await import('./js/ui.js');
+        ui.closeSheet();
+        document.querySelector('#btn-menu').click();
+        await wait(120);
+        document.querySelector('[data-nav="settings"]').click();
+        await wait(350);
+        return { sortHidden: document.querySelector('#btn-sort').hidden };
+      })()`);
+
+      return {
+        ...out,
+        debtSheetOpen: sheet,
+        readOnlyAgain: extra,
+        ...hidden,
+        __files: [
+          { name: 'screen-debts-sorted.png', base64: listShot.data },
+          { name: 'screen-sort-sheet.png', base64: sortShot.data },
+          { name: 'sheet-accounts-readonly.png', base64: accountsShot.data },
+        ],
         __dir: 'screens',
       };
     },
@@ -1256,9 +1537,15 @@ const scenarios = {
       await pause(300);
       await shoot('sheet-transaction');
 
-      await evaluate("document.querySelector('#btn-search').click()");
-      await pause(250);
+      await evaluate(`(async () => {
+        document.querySelector('#btn-menu').click();
+        await new Promise(r => setTimeout(r, 100));
+        document.querySelector('[data-nav="search"]').click();
+        await new Promise(r => setTimeout(r, 250));
+      })()`);
       await shoot('sheet-search');
+      await evaluate("(async () => { const ui = await import('./js/ui.js'); ui.closeSheet(); })()");
+      await pause(150);
 
       await evaluate("document.querySelector('.balance-hit').click()");
       await pause(250);
@@ -1550,9 +1837,7 @@ const scenarios = {
           timeInput: Boolean(document.querySelector('#checkin-time')),
           today: today?.querySelector('.list-sub')?.innerText || '',
           markButton: Boolean(document.querySelector('#checkin-mark')),
-          note: [...screen.querySelectorAll('.list-sub')]
-            .map(n => n.innerText)
-            .find(t => t.includes('Android app only') || t.includes('hourly up to 3 times')) || '',
+          subTexts: [...screen.querySelectorAll('.list-sub')].map(n => n.innerText),
         };
       })()`);
 
@@ -1611,11 +1896,12 @@ const scenarios = {
         await new Promise(r => setTimeout(r, 120));
         const title = document.querySelector('#sheet .sheet-title')?.innerText || '';
         const actions = [...document.querySelectorAll('#sheet [data-act]')].map(b => b.innerText);
+        const paragraphs = [...document.querySelectorAll('#sheet p')].map(p => p.innerText);
         document.querySelector('#sheet [data-act="saved"]').click();
         await new Promise(r => setTimeout(r, 300));
         const closed = document.querySelector('#sheet-backdrop').hidden;
         if (previous) window.Capacitor = previous; else delete window.Capacitor;
-        return { shown, title, actions, marked, closed };
+        return { shown, title, actions, paragraphs, marked, closed };
       })()`);
 
       // With a native-like saved status the section shows the time and hides
@@ -1640,9 +1926,7 @@ const scenarios = {
           markButton: Boolean(document.querySelector('#checkin-mark')),
           timeInput: document.querySelector('#checkin-time')?.value || null,
           disabled: document.querySelector('#checkin-enabled')?.disabled,
-          note: [...screen.querySelectorAll('.list-sub')]
-            .map(n => n.innerText)
-            .find(t => t.includes('hourly up to 3 times')) || '',
+          subTexts: [...screen.querySelectorAll('.list-sub')].map(n => n.innerText),
         };
         if (previous) window.Capacitor = previous; else delete window.Capacitor;
         return result;

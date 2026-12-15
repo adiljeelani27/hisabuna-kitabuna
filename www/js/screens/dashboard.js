@@ -1,6 +1,6 @@
 // Dashboard: balance block, period tabs, history list and the account bubble.
 
-import { summarize, filterPeriod, sortNewestFirst, resolveCategoryName, barWidths } from '../calc.js';
+import { summarize, filterPeriod, sortTransactions, resolveCategoryName, barWidths } from '../calc.js';
 import { formatNumber, formatDateShort, periodLabel } from '../format.js';
 import { esc, periodTabsHTML, confirmSheet, toast } from '../ui.js';
 import { del } from '../db.js';
@@ -70,7 +70,10 @@ async function deleteTransaction(tx, categories = []) {
 
 export function renderDashboard(root, state) {
   deactivateRow();
-  const rows = sortNewestFirst(filterPeriod(state.transactions, state.period));
+  const rows = sortTransactions(filterPeriod(state.transactions, state.period), state.sortTx, {
+    accounts: state.accounts,
+    categories: state.categories,
+  });
   const sum = summarize(rows);
   const widths = barWidths(sum);
   const warning = sum.spentPct !== null && sum.spentPct >= 95;
@@ -122,7 +125,7 @@ export function renderDashboard(root, state) {
     </div>
 
     ${rows.length === 0
-      ? `<div class="empty-state"><strong>Nothing here yet</strong>Tap + INCOME or - EXPENSE to add your first transaction.</div>`
+      ? `<div class="empty-state"><strong>Nothing here yet</strong></div>`
       : `<ul class="tx-list">
           ${rows.map((t) => {
             const name = resolveCategoryName(t.categoryId, state.categories);
@@ -183,7 +186,7 @@ export function renderDashboard(root, state) {
       return;
     }
     if (e.target.closest('.balance-hit')) {
-      openAccountsSheet(state.transactions, state.accounts);
+      openAccountsSheet(state.transactions, state.accounts, { readOnly: true });
       return;
     }
     const deleteButton = e.target.closest('[data-delete]');

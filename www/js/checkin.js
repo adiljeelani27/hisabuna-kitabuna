@@ -1,11 +1,10 @@
-// Daily check-in: a once-a-day "are today's transactions saved?" reminder.
+// Daily check-in: a once-a-day "Today's transactions saved?" reminder.
 // The Android app owns the alarms through the "DailyCheckin" plugin, so the
 // reminder still arrives when the app is closed. In a plain browser (tests,
 // desktop preview) every function is a safe no-op.
 
 import { getSetting, setSetting } from './db.js';
-import { el, esc, openSheet, closeSheet, toast, todayStr } from './ui.js';
-import { formatDateShort } from './format.js';
+import { el, openSheet, closeSheet, toast, todayStr } from './ui.js';
 
 const KEY = 'dailyCheckin';
 export const CHECKIN_DEFAULTS = { enabled: true, time: '18:00' };
@@ -108,19 +107,16 @@ export async function openCheckinPrompt({ date = todayStr(), onSaved = null } = 
   const node = el(`
     <div>
       <div class="sheet-handle"></div>
-      <h2 class="sheet-title">Are today's transactions saved?</h2>
-      <p class="muted" style="margin:0 0 4px">Daily check-in for ${esc(formatDateShort(date))}. Tap Yes, saved once today's entries are done.</p>
+      <h2 class="sheet-title">Today's transactions saved?</h2>
       <div class="sheet-actions">
-        <button class="btn btn-ghost btn-block" data-act="later">Not yet</button>
-        <button class="btn btn-income btn-block" data-act="saved">Yes, saved</button>
+        <button class="btn btn-income btn-block" data-act="saved">Yes, Saved</button>
       </div>
     </div>
   `);
   node.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
-    if (!act) return;
-    closeSheet();
     if (act !== 'saved') return;
+    closeSheet();
     try {
       await markCheckinSaved(date);
       toast('Marked saved for today');
