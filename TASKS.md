@@ -65,6 +65,9 @@ Build order. Tick an item only after its tests pass and it is committed.
       then offers Share (Android share sheet) and Save to Files into the public
       `Documents/Hisabuna Kitabuna` folder via `FileSaverPlugin.saveToFolder`.
       Covered by unit tests and the `exports` CDP scenario.
+- [x] 25. Default names: the app stays "Hisabuna Kitabuna", while the main
+      ledger now starts as "Cashbook" (`DEFAULT_CASHBOOK_NAME`) instead of
+      repeating the app name. Renaming in Settings still works.
 
 ## Release
 - [x] Debug APK -> release/Cashbook-debug.apk

@@ -2,7 +2,7 @@
 // user settings and never change it.
 
 export const APP_NAME = 'Hisabuna Kitabuna';
-export const DEFAULT_CASHBOOK_NAME = APP_NAME;
+export const DEFAULT_CASHBOOK_NAME = 'Cashbook';
 export const DEFAULT_DEBTS_NAME = 'Liabilities & Receivables';
 
 // The name shown in the header for a screen. Everything in the cashbook

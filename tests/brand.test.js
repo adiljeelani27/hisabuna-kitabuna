@@ -6,7 +6,7 @@ import {
 
 test('the official app name and section defaults are fixed', () => {
   assert.equal(APP_NAME, 'Hisabuna Kitabuna');
-  assert.equal(DEFAULT_CASHBOOK_NAME, 'Hisabuna Kitabuna');
+  assert.equal(DEFAULT_CASHBOOK_NAME, 'Cashbook');
   assert.equal(DEFAULT_DEBTS_NAME, 'Liabilities & Receivables');
 });
 

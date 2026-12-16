@@ -116,7 +116,7 @@ const scenarios = {
 
         // restore the defaults so later scenarios start clean
         const db = await import('./js/db.js');
-        await db.setSetting('appName', 'Hisabuna Kitabuna');
+        await db.setSetting('appName', 'Cashbook');
         await db.setSetting('debtsName', 'Liabilities & Receivables');
         return { aboutBefore, aboutAfter, docTitle, drawerBrand, drawerDebts, debtsHeader };
       })()`);
@@ -248,11 +248,21 @@ const scenarios = {
         await new Promise(r => setTimeout(r, 100));
         document.querySelector('[data-nav="reports"]').click();
         await new Promise(r => setTimeout(r, 300));
-        document.querySelector('#export-pdf').click();
-        for (let i = 0; i < 40 && saved.length < 1; i++) await new Promise(r => setTimeout(r, 100));
+        const run = async (buttonId) => {
+          document.querySelector(buttonId).click();
+          for (let i = 0; i < 40 && !document.querySelector('#sheet #export-from'); i++) await new Promise(r => setTimeout(r, 100));
+          document.querySelector('#sheet form').requestSubmit();
+          for (let i = 0; i < 60 && !document.querySelector('#sheet [data-act="save"]'); i++) await new Promise(r => setTimeout(r, 100));
+          document.querySelector('#sheet [data-act="save"]').click();
+          for (let i = 0; i < 40 && !saved.length; i++) await new Promise(r => setTimeout(r, 100));
+        };
+        await run('#export-pdf');
+        await new Promise(r => setTimeout(r, 250));
         const pdfToast = document.querySelector('#toast').innerText;
-        document.querySelector('#export-xlsx').click();
-        for (let i = 0; i < 60 && saved.length < 2; i++) await new Promise(r => setTimeout(r, 100));
+        const pdfCount = saved.length;
+        await run('#export-xlsx');
+        for (let i = 0; i < 40 && saved.length < pdfCount + 1; i++) await new Promise(r => setTimeout(r, 100));
+        await new Promise(r => setTimeout(r, 250));
         const xlsxToast = document.querySelector('#toast').innerText;
         URL.createObjectURL = orig;
         return { pdfToast, xlsxToast, blobs: saved.map(b => ({ type: b.type, size: b.size })) };
@@ -266,14 +276,9 @@ const scenarios = {
         rows: document.querySelectorAll('.tx-row').length,
       }))()`);
 
-      // README screenshot: show the section under its short custom name.
-      results.headerName = await evaluate(`(async () => {
-        const db = await import('./js/db.js');
-        await db.setSetting('appName', 'Cashbook');
-        document.dispatchEvent(new Event('cashbook:data-changed'));
-        await new Promise(r => setTimeout(r, 400));
-        return document.querySelector('#header-title-text')?.innerText.trim();
-      })()`);
+      // README screenshot: the main ledger shows its short default name.
+      results.headerName = await evaluate(
+        `document.querySelector('#header-title-text')?.innerText.trim()`);
 
       return results;
     },
@@ -592,7 +597,7 @@ const scenarios = {
 
         // reset the name to the default
         const db = await import('./js/db.js');
-        await db.setSetting('appName', 'Hisabuna Kitabuna');
+        await db.setSetting('appName', 'Cashbook');
         document.dispatchEvent(new Event('cashbook:data-changed'));
         await wait(400);
 
