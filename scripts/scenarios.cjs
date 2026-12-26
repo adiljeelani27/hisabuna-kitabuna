@@ -187,9 +187,15 @@ const scenarios = {
         const editButtons = document.querySelectorAll('#sheet #acc-list [data-act]').length;
         const addField = Boolean(document.querySelector('#sheet #acc-name, #sheet #acc-add'));
         const fabGone = !document.querySelector('.fab');
+        const left = [...document.querySelectorAll('#sheet #acc-list .list-row')].map((r) => ({
+          name: r.dataset.name,
+          pill: r.querySelector('.acc-left-pill')?.innerText.trim() || '',
+          pillClass: r.querySelector('.acc-left-pill')?.className || '',
+          meta: r.querySelector('.acc-left-meta')?.innerText.trim() || '',
+        }));
         const ui = await import('./js/ui.js');
         ui.closeSheet();
-        return { title, rows, total, editButtons, addField, fabGone };
+        return { title, rows, total, editButtons, addField, fabGone, left };
       })()`);
 
       // edit the newest row (the expense) and change its amount
@@ -352,6 +358,13 @@ const scenarios = {
         out.initialRows = rows();
         out.cashTag = document.querySelector('#acc-list .tag')?.innerText.trim();
         out.manageAdd = Boolean(document.querySelector('#acc-add'));
+        out.cashNoIncome = (() => {
+          const row = document.querySelector('#acc-list .list-row[data-name="Cash"]');
+          return {
+            pills: row.querySelectorAll('.acc-left-pill').length,
+            meta: row.querySelector('.acc-left-meta')?.innerText.trim() || '',
+          };
+        })();
 
         document.querySelector('#acc-name').value = 'HBL';
         document.querySelector('#acc-add').click();
@@ -375,6 +388,12 @@ const scenarios = {
           balances: [...document.querySelectorAll('#acc-list .list-row')].map(r => ({
             name: r.dataset.name,
             amount: r.querySelector('.list-amount').innerText.trim(),
+          })),
+          left: [...document.querySelectorAll('#acc-list .list-row')].map(r => ({
+            name: r.dataset.name,
+            pill: r.querySelector('.acc-left-pill')?.innerText.trim() || '',
+            pillClass: r.querySelector('.acc-left-pill')?.className || '',
+            meta: r.querySelector('.acc-left-meta')?.innerText.trim() || '',
           })),
           total: document.querySelector('#acc-total').innerText.trim(),
           actions: document.querySelectorAll('#acc-list [data-act]').length,
@@ -401,6 +420,46 @@ const scenarios = {
         out.drawerOpened = document.querySelector('#sheet .sheet-title')?.innerText;
         ui.closeSheet();
         return out;
+      })()`);
+    },
+  },
+
+  // Derived per-account Left in the Accounts sheet: date/createdAt order,
+  // overdrawn red pill, lime left pill, no-income-yet state, and unchanged
+  // all-time balances. Leaves the sheet open for the screenshot.
+  left: {
+    colorScheme: 'light',
+    async run({ evaluate }) {
+      return await evaluate(`(async () => {
+        const db = await import('./js/db.js');
+        await db.setSetting('accounts', ['Cash', 'Bank', 'Wallet']);
+        const tx = (type, amount, account, date, createdAt) => ({
+          id: crypto.randomUUID(), type, amount, account, date, createdAt, note: '',
+          categoryId: type === 'income' ? 'income-cat' : 'expense-cat',
+        });
+        const rows = [
+          tx('expense', 14000, 'Cash', '2026-12-02', 2),
+          tx('income', 12000, 'Cash', '2026-12-01', 1),
+          tx('income', 5000, 'Bank', '2026-12-01', 1),
+          tx('expense', 1500, 'Bank', '2026-12-01', 2),
+          tx('expense', 300, 'Wallet', '2026-12-03', 1),
+        ];
+        for (const row of rows) await db.add('transactions', row);
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await new Promise(r => setTimeout(r, 500));
+        document.querySelector('.balance-hit').click();
+        await new Promise(r => setTimeout(r, 300));
+        return [...document.querySelectorAll('#sheet #acc-list .list-row')].map((r) => {
+          const pill = r.querySelector('.acc-left-pill');
+          return {
+            name: r.dataset.name,
+            balance: r.querySelector('.list-amount').innerText.trim(),
+            pill: pill?.innerText.trim() || '',
+            pillClass: pill?.className || '',
+            pillBg: pill ? getComputedStyle(pill).backgroundColor : '',
+            meta: r.querySelector('.acc-left-meta')?.innerText.trim() || '',
+          };
+        });
       })()`);
     },
   },

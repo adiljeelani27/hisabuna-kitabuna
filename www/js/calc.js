@@ -135,6 +135,33 @@ export function byAccount(txs, accounts = []) {
   return result;
 }
 
+// Per-account "Left", derived on render and never stored. Entries are walked
+// oldest first (date, then createdAt). Income starts a fresh envelope from
+// whatever is left (a negative left is forgiven), remembers the last income
+// and clears the spending since then. Expense reduces left and adds to it.
+export function leftByAccount(txs, accounts = []) {
+  const result = {};
+  const ensure = (name) => {
+    if (!result[name]) result[name] = { left: 0, lastIncome: 0, spentSince: 0, hasIncome: false };
+    return result[name];
+  };
+  for (const name of accounts) ensure(name);
+  const ordered = txs.slice().sort((a, b) => compareDate(a, b, 'asc'));
+  for (const t of ordered) {
+    const state = ensure(t.account || 'Cash');
+    if (t.type === 'income') {
+      state.left = Math.max(state.left, 0) + t.amount;
+      state.lastIncome = t.amount;
+      state.spentSince = 0;
+      state.hasIncome = true;
+    } else if (t.type === 'expense') {
+      state.left -= t.amount;
+      state.spentSince += t.amount;
+    }
+  }
+  return result;
+}
+
 // Widths of the dark (spent) and lime (left) segments of the balance bar.
 // Always sums to 100. With no income there is no percentage: everything is
 // dark when something was spent, otherwise everything is lime.

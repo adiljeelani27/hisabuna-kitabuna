@@ -1,7 +1,7 @@
 // Accounts sheet: all-time balance per account, plus managing the account
 // names. Cash is the default and always first; every other name is the user's.
 
-import { byAccount } from '../calc.js';
+import { byAccount, leftByAccount } from '../calc.js';
 import { formatRs } from '../format.js';
 import { esc, el, openSheet, toast, confirmSheet, inputSheet } from '../ui.js';
 import { listAccounts, withUsed, saveAccounts, renameAccount, removeAccount } from '../accounts.js';
@@ -37,18 +37,33 @@ export function openAccountsSheet(transactions, accounts, { readOnly = false } =
   const draw = () => {
     const names = withUsed(configured, txs);
     const balances = byAccount(txs, names);
+    const left = leftByAccount(txs, names);
     const total = Object.values(balances).reduce((a, b) => a + b, 0);
     node.querySelector('#acc-total').textContent = `All-time balance · ${formatRs(total)}`;
-    node.querySelector('#acc-list').innerHTML = names.map((name) => `
-      <li class="list-row" data-name="${esc(name)}">
-        <div class="grow">
-          <div class="list-title">${esc(name)}${name === 'Cash' ? '<span class="tag">Default</span>' : ''}</div>
+    node.querySelector('#acc-list').innerHTML = names.map((name) => {
+      const info = left[name] || { left: 0, lastIncome: 0, spentSince: 0, hasIncome: false };
+      const over = info.left < 0;
+      const leftLine = info.hasIncome
+        ? `
+          <span class="acc-left-pill ${over ? 'over' : 'left'}">${over
+            ? `Over by ${esc(formatRs(-info.left))}`
+            : `Left ${esc(formatRs(info.left))}`}</span>
+          <span class="acc-left-meta">Last income ${esc(formatRs(info.lastIncome))} · Spent ${esc(formatRs(info.spentSince))}</span>`
+        : '<span class="acc-left-meta">No income yet</span>';
+      return `
+      <li class="list-row acc-row" data-name="${esc(name)}">
+        <div class="acc-head">
+          <div class="grow">
+            <div class="list-title">${esc(name)}${name === 'Cash' ? '<span class="tag">Default</span>' : ''}</div>
+          </div>
+          <span class="list-amount">${esc(formatRs(balances[name] || 0))}</span>
+          ${!readOnly && name !== 'Cash' ? `
+            <button class="icon-btn" data-act="rename" aria-label="Rename account">${PENCIL}</button>
+            <button class="icon-btn" data-act="delete" aria-label="Delete account">${TRASH}</button>` : ''}
         </div>
-        <span class="list-amount">${esc(formatRs(balances[name] || 0))}</span>
-        ${!readOnly && name !== 'Cash' ? `
-          <button class="icon-btn" data-act="rename" aria-label="Rename account">${PENCIL}</button>
-          <button class="icon-btn" data-act="delete" aria-label="Delete account">${TRASH}</button>` : ''}
-      </li>`).join('');
+        <div class="acc-left">${leftLine}</div>
+      </li>`;
+    }).join('');
   };
 
   const reopen = async () => {

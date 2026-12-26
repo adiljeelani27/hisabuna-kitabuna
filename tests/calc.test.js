@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  summarize, byAccount, inPeriod, filterPeriod, filterRange,
+  summarize, byAccount, leftByAccount, inPeriod, filterPeriod, filterRange,
   monthlyComparison, sortNewestFirst, sortTransactions, resolveCategoryName, barWidths,
 } from '../www/js/calc.js';
 
@@ -81,6 +81,46 @@ test('an account only used by older transactions is still listed', () => {
   const b = byAccount([tx('income', 500, { account: 'HBL' })], ['Cash']);
   assert.deepEqual(Object.keys(b), ['Cash', 'HBL']);
   assert.equal(b.HBL, 500);
+});
+
+test('Left follows the running income envelope in date order per account', () => {
+  const rows = [
+    tx('expense', 300, { account: 'Cash', date: '2026-12-02', createdAt: 2 }),
+    tx('income', 1000, { account: 'Cash', date: '2026-12-01', createdAt: 1 }),
+    tx('expense', 200, { account: 'Cash', date: '2026-12-03', createdAt: 3 }),
+    tx('income', 500, { account: 'Bank', date: '2026-12-01', createdAt: 1 }),
+  ];
+  const snapshot = rows.map((row) => row.id);
+  const left = leftByAccount(rows, ['Cash', 'Bank', 'Wallet']);
+  assert.deepEqual(left.Cash, { left: 500, lastIncome: 1000, spentSince: 500, hasIncome: true });
+  assert.deepEqual(left.Bank, { left: 500, lastIncome: 500, spentSince: 0, hasIncome: true });
+  assert.deepEqual(left.Wallet, { left: 0, lastIncome: 0, spentSince: 0, hasIncome: false });
+  assert.deepEqual(rows.map((row) => row.id), snapshot, 'input order is untouched');
+});
+
+test('Left walks same-day entries by createdAt', () => {
+  const rows = [
+    tx('expense', 100, { id: 'late', date: '2026-12-01', createdAt: 20 }),
+    tx('income', 100, { id: 'early', date: '2026-12-01', createdAt: 10 }),
+  ];
+  assert.deepEqual(leftByAccount(rows).Cash, { left: 0, lastIncome: 100, spentSince: 100, hasIncome: true });
+});
+
+test('expenses before any income keep hasIncome false', () => {
+  const info = leftByAccount([tx('expense', 300, { account: 'Cash' })]).Cash;
+  assert.deepEqual(info, { left: -300, lastIncome: 0, spentSince: 300, hasIncome: false });
+});
+
+test('Left goes negative when overspent and resets on the next income', () => {
+  const rows = [
+    tx('income', 1000, { createdAt: 1 }),
+    tx('expense', 1500, { createdAt: 2 }),
+  ];
+  const over = leftByAccount(rows).Cash;
+  assert.deepEqual(over, { left: -500, lastIncome: 1000, spentSince: 1500, hasIncome: true });
+  assert.equal(byAccount(rows).Cash, -500, 'all-time balance is unchanged');
+  const reset = leftByAccount([...rows, tx('income', 200, { createdAt: 3 })]).Cash;
+  assert.deepEqual(reset, { left: 200, lastIncome: 200, spentSince: 0, hasIncome: true });
 });
 
 test('period filter: day, week, month, year, all', () => {

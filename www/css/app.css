@@ -491,6 +491,24 @@ a { color: inherit; }
 .list-amount { font-size: 18px; font-weight: 600; }
 .list-amount.income { color: var(--green); }
 .list-amount.expense { color: var(--red); }
+
+/* Accounts sheet: all-time balance line followed by the derived Left line. */
+.acc-row { display: block; }
+.acc-head { display: flex; align-items: center; gap: 12px; }
+.acc-left { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; }
+.acc-left-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.acc-left-pill.left { background: var(--lime-pill); color: var(--lime-ink); }
+.acc-left-pill.over { background: var(--red-btn); color: var(--on-btn); }
+.acc-left-meta { font-size: 13px; color: var(--ink-soft); }
 .tag {
   display: inline-block;
   margin-left: 8px;

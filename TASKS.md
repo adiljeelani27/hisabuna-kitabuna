@@ -68,6 +68,11 @@ Build order. Tick an item only after its tests pass and it is committed.
 - [x] 25. Default names: the app stays "Hisabuna Kitabuna", while the main
       ledger now starts as "Cashbook" (`DEFAULT_CASHBOOK_NAME`) instead of
       repeating the app name. Renaming in Settings still works.
+- [x] 26. Phase 1 - "Left" per account in the Accounts sheet: derived on
+      render from date/createdAt order (never stored); lime "Left Rs X" / red
+      "Over by Rs X" pill plus muted "Last income X · Spent Y", or "No income
+      yet"; all-time balances unchanged. Covered by `tests/calc.test.js` and
+      the `left` CDP scenario.
 
 ## Release
 - [x] Debug APK -> release/Cashbook-debug.apk
