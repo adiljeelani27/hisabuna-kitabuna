@@ -19,6 +19,7 @@ import { openTxSortSheet, openDebtSortSheet, DEFAULT_TX_SORT, DEFAULT_DEBT_SORT 
 import { openTransactionSheet } from './screens/transaction.js';
 import { openAccountsSheet } from './screens/accounts.js';
 import { renderDebts, openDebtDetail, prepareDebtFromNotification, fitCardAmounts } from './screens/debts.js';
+import { openQuickAdd } from './quick-add.js';
 import { hasPin, promptPin, verifyPin } from './pin.js';
 
 const state = {
@@ -365,6 +366,11 @@ async function boot() {
       if (nav.dataset.nav === 'search') openSearchSheet(state);
       else showScreen(nav.dataset.nav);
       showDrawer(false);
+      return;
+    }
+    if (e.target.closest('[data-quick-add]')) {
+      showDrawer(false);
+      openQuickAdd({ mode: 'app' });
       return;
     }
     if (e.target.closest('[data-accounts]')) {

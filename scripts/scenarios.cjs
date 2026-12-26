@@ -2219,6 +2219,191 @@ const scenarios = {
       };
     },
   },
+
+  // Phase 2: Quick Add popup with five tabs, shared validation, all save paths,
+  // settlement overpayment rejection, Saved toast and close/cancel semantics.
+  quickadd: {
+    colorScheme: 'light',
+    async run({ evaluate, send }) {
+      return await evaluate(`(async () => {
+        const db = await import('./js/db.js');
+        const debtStore = await import('./js/debt-store.js');
+        const ui = await import('./js/ui.js');
+        const out = {};
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const open = async () => {
+          document.querySelector('#btn-menu').click();
+          await wait(150);
+          document.querySelector('[data-quick-add]').click();
+          await wait(350);
+        };
+        const tabs = () => [...document.querySelectorAll('.qa-tab')].map(b => b.innerText.trim());
+        const activeTab = () => document.querySelector('.qa-tab.active')?.innerText.trim() || '';
+        const sheetHidden = () => document.querySelector('#sheet-backdrop').hidden;
+        const toastText = () => document.querySelector('#toast').innerText.trim();
+        const txCount = async () => (await db.getAll('transactions')).length;
+        const debtCount = async () => (await db.getAll('debts')).length;
+
+        out.startCounts = { tx: await txCount(), debts: await debtCount() };
+        await open();
+        out.tabs = tabs();
+        out.initial = {
+          active: activeTab(),
+          title: document.querySelector('.qa-head .sheet-title')?.innerText.trim(),
+          amountField: Boolean(document.querySelector('#qa-amount')),
+          personField: Boolean(document.querySelector('#qa-debt-person')),
+          paymentList: Boolean(document.querySelector('.qa-payment-list')),
+        };
+
+        // Invalid expense saves nothing and keeps the sheet open.
+        document.querySelector('#qa-amount').value = '0';
+        document.querySelector('.qa-form').requestSubmit();
+        await wait(120);
+        out.invalidExpense = { toast: toastText(), count: await txCount(), open: !sheetHidden() };
+
+        // Valid expense writes through the normal transactions store.
+        document.querySelector('#qa-amount').value = '450';
+        [...document.querySelectorAll('#qa-cat-chips .chip')].find(c => c.textContent.trim() === 'Groceries').click();
+        document.querySelector('#qa-note').value = 'quick lunch';
+        document.querySelector('.qa-form').requestSubmit();
+        await wait(450);
+        const afterExpense = await db.getAll('transactions');
+        out.expenseSaved = {
+          toast: toastText(),
+          closed: sheetHidden(),
+          count: afterExpense.length,
+          row: afterExpense[0] ? {
+            type: afterExpense[0].type,
+            amount: afterExpense[0].amount,
+            category: afterExpense[0].categoryId,
+            account: afterExpense[0].account,
+            note: afterExpense[0].note,
+          } : null,
+        };
+
+        // Income tab replaces the form completely.
+        await open();
+        document.querySelector('[data-qa-tab="income"]').click();
+        await wait(250);
+        out.incomeTab = {
+          active: activeTab(),
+          forms: document.querySelectorAll('.qa-body form').length,
+          categoryLabels: [...document.querySelectorAll('#qa-cat-chips .chip')].map(c => c.textContent.trim().replace(/\\s+/g, ' ')),
+        };
+        document.querySelector('#qa-amount').value = '1250';
+        [...document.querySelectorAll('#qa-cat-chips .chip')].find(c => c.textContent.trim() === 'Salary').click();
+        document.querySelector('.qa-form').requestSubmit();
+        await wait(450);
+        out.incomeSaved = {
+          toast: toastText(),
+          closed: sheetHidden(),
+          tx: (await db.getAll('transactions')).length,
+        };
+
+        // Payable: person validation first, then save; no money moves yet.
+        await open();
+        document.querySelector('[data-qa-tab="payable"]').click();
+        await wait(220);
+        document.querySelector('#qa-debt-amount').value = '700';
+        document.querySelector('.qa-form').requestSubmit();
+        await wait(100);
+        out.payableInvalid = { toast: toastText(), debts: await debtCount(), tx: await txCount() };
+        document.querySelector('#qa-debt-person').value = 'Ali';
+        document.querySelector('#qa-debt-due').value = '2026-12-30';
+        document.querySelector('#qa-debt-note').value = 'weekly';
+        document.querySelector('.qa-form').requestSubmit();
+        await wait(450);
+        const debts1 = await db.getAll('debts');
+        out.payableSaved = {
+          toast: toastText(),
+          closed: sheetHidden(),
+          debts: debts1.length,
+          tx: await txCount(),
+          record: debts1[0] ? { kind: debts1[0].kind, person: debts1[0].person, amount: debts1[0].amount, dueDate: debts1[0].dueDate, note: debts1[0].note } : null,
+        };
+
+        // Receivable for settlement later.
+        await open();
+        document.querySelector('[data-qa-tab="receivable"]').click();
+        await wait(220);
+        document.querySelector('#qa-debt-person').value = 'Bilal';
+        document.querySelector('#qa-debt-amount').value = '500';
+        document.querySelector('.qa-form').requestSubmit();
+        await wait(450);
+        out.receivableSaved = {
+          toast: toastText(),
+          closed: sheetHidden(),
+          debts: await debtCount(),
+          tx: await txCount(),
+        };
+
+        // Record Payment lists both open records with remaining amounts.
+        await open();
+        document.querySelector('[data-qa-tab="payment"]').click();
+        await wait(300);
+        out.paymentList = {
+          active: activeTab(),
+          rows: [...document.querySelectorAll('.qa-pay-row')].map(r => r.innerText.trim().replace(/\\s+/g, ' ')),
+          groups: [...document.querySelectorAll('.qa-group-head')].map(n => n.innerText.trim()),
+        };
+
+        // Selecting the receivable opens "Record received" prefilled to remaining.
+        [...document.querySelectorAll('.qa-pay-row')].find(r => r.innerText.includes('Bilal')).click();
+        await wait(220);
+        out.settleForm = {
+          title: document.querySelector('.qa-subtitle')?.innerText.trim(),
+          amount: document.querySelector('#qa-settle-amount')?.value,
+          accounts: [...document.querySelectorAll('#qa-settle-accounts .chip')].map(c => c.innerText.trim()),
+        };
+        const beforeOver = await txCount();
+        document.querySelector('#qa-settle-amount').value = '501';
+        document.querySelector('.qa-form').requestSubmit();
+        await wait(180);
+        out.overpay = {
+          toast: toastText(),
+          txDelta: (await txCount()) - beforeOver,
+          open: !sheetHidden(),
+          amount: document.querySelector('#qa-settle-amount')?.value,
+        };
+        document.querySelector('#qa-settle-amount').value = '200';
+        document.querySelector('#qa-settle-note').value = 'part cash';
+        document.querySelector('.qa-form').requestSubmit();
+        await wait(500);
+        const afterPartial = await db.getAll('transactions');
+        const bilal = (await db.getAll('debts')).find(d => d.person === 'Bilal');
+        out.partialSaved = {
+          toast: toastText(),
+          closed: sheetHidden(),
+          tx: afterPartial.length,
+          settlementTx: afterPartial.find(t => t.debtId === bilal.id) ? {
+            type: afterPartial.find(t => t.debtId === bilal.id).type,
+            amount: afterPartial.find(t => t.debtId === bilal.id).amount,
+          } : null,
+          remaining: 500 - bilal.payments.reduce((a, p) => a + p.amount, 0),
+        };
+
+        // Cancel on a filled form saves nothing.
+        const beforeCancel = { tx: await txCount(), debts: await debtCount() };
+        await open();
+        document.querySelector('#qa-amount').value = '999';
+        document.querySelector('#qa-note').value = 'should not save';
+        document.querySelector('#qa-cancel').click();
+        await wait(220);
+        out.cancel = {
+          closed: sheetHidden(),
+          txDelta: (await txCount()) - beforeCancel.tx,
+          debtDelta: (await debtCount()) - beforeCancel.debts,
+        };
+
+        document.querySelector('#btn-menu').click();
+        await wait(150);
+        document.querySelector('[data-quick-add]').click();
+        await wait(350);
+        out.finalCounts = { tx: await txCount(), debts: await debtCount() };
+        return out;
+      })()`);
+    },
+  },
 };
 
 module.exports = { scenarios };

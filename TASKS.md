@@ -73,6 +73,11 @@ Build order. Tick an item only after its tests pass and it is committed.
       "Over by Rs X" pill plus muted "Last income X · Spent Y", or "No income
       yet"; all-time balances unchanged. Covered by `tests/calc.test.js` and
       the `left` CDP scenario.
+- [x] 27. Phase 2 - Quick Add popup: one sheet with Expense, Income, Payable,
+      Receivable and Record Payment tabs; only the chosen form shows; same
+      validation, defaults and stores as the full forms; Record Payment lists
+      open records by remaining amount and rejects overpayment; Cancel saves
+      nothing; Saved toast closes. Covered by the `quickadd` CDP scenario.
 
 ## Release
 - [x] Debug APK -> release/Cashbook-debug.apk

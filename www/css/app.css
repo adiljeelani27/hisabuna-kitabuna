@@ -925,3 +925,88 @@ input.debt-search:focus { border-color: var(--focus); outline: none; }
   color: var(--ink);
   font-size: 15px;
 }
+
+/* ---------- quick add ---------- */
+
+.sheet.qa-sheet {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.qa-sheet .quick-add {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(92dvh - 24px);
+}
+.qa-head { flex: none; }
+.qa-head .sheet-title { margin-bottom: 12px; }
+.qa-tabs { display: flex; flex-wrap: wrap; gap: 8px; flex: none; margin-bottom: 14px; }
+.qa-tab {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink);
+  background: transparent;
+}
+.qa-tab.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.qa-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.qa-sheet .sheet-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: 12px;
+  padding: 12px 0 calc(env(safe-area-inset-bottom) + 16px);
+  background: var(--surface);
+}
+.qa-subtitle { font-size: 20px; font-weight: 700; margin: 0 0 4px; }
+.qa-sub { margin: 0 0 14px; }
+.qa-group-head { color: var(--ink-soft); margin: 12px 0 2px; }
+.qa-group-head:first-child { margin-top: 0; }
+.qa-pay-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+}
+.qa-pay-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.qa-pay-name {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qa-pay-sub { font-size: 13px; color: var(--ink-soft); }
+.qa-pay-amt { flex: none; font-size: 18px; font-weight: 600; white-space: nowrap; }
+.qa-pay-amt.receivable { color: var(--green); }
+.qa-pay-amt.payable { color: var(--red); }
+
+/* Fullscreen translucent activity used by the home-screen widget. */
+html.quick-add-mode,
+html.quick-add-mode body { background: transparent !important; }
+html.quick-add-mode .app,
+html.quick-add-mode .drawer,
+html.quick-add-mode .lock { display: none !important; }
+
+/* Background monthly report runner activity never shows the UI. */
+html.auto-report,
+html.auto-report body { background: transparent !important; }
+html.auto-report .app,
+html.auto-report .drawer,
+html.auto-report .sheet-backdrop,
+html.auto-report .lock,
+html.auto-report .toast { display: none !important; }
