@@ -7,7 +7,7 @@ const path = require('path');
 
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const PORT = 9223;
-const ROOT = 'C:\\Expense manager\\cashbook';
+const ROOT = 'C:\\Hisabuna Kitabuna\\cashbook';
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
