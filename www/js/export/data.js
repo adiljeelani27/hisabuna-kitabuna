@@ -1,19 +1,28 @@
 // Pure data builders for the PDF and Excel exports. No jsPDF/ExcelJS here so
 // they can be unit tested in node.
 
-import { resolveCategoryName, sortNewestFirst } from '../calc.js';
+import { displayCategoryName, sortNewestFirst } from '../calc.js';
 
-// One row per transaction, ready for a table.
+// One row per transaction, ready for a table. Transfers carry a route in
+// `account` and zero In/Out, so they never change income, expense or totals.
 export function reportRows(transactions, categories) {
-  return sortNewestFirst(transactions).map((t) => ({
-    date: t.date,
-    category: resolveCategoryName(t.categoryId, categories),
-    account: t.account,
-    type: t.type,
-    in: t.type === 'income' ? t.amount : 0,
-    out: t.type === 'expense' ? t.amount : 0,
-    note: t.note || '',
-  }));
+  return sortNewestFirst(transactions).map((t) => {
+    const transfer = t.type === 'transfer';
+    const from = t.account || 'Cash';
+    const to = t.toAccount || 'Cash';
+    return {
+      date: t.date,
+      category: displayCategoryName(t, categories),
+      account: transfer ? `${from} → ${to}` : t.account,
+      type: t.type,
+      in: t.type === 'income' ? t.amount : 0,
+      out: t.type === 'expense' ? t.amount : 0,
+      amount: t.amount,
+      from: transfer ? from : '',
+      to: transfer ? to : '',
+      note: t.note || '',
+    };
+  });
 }
 
 export function reportTotals(rows) {

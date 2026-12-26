@@ -66,11 +66,13 @@ function dismissSheet() {
   if (handler) handler();
 }
 
-document.addEventListener('click', (e) => {
-  const backdrop = $('#sheet-backdrop');
-  if (!backdrop || backdrop.hidden || e.target !== backdrop) return;
-  dismissSheet();
-});
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (e) => {
+    const backdrop = $('#sheet-backdrop');
+    if (!backdrop || backdrop.hidden || e.target !== backdrop) return;
+    dismissSheet();
+  });
+}
 
 // Loads the big UMD vendor scripts only when a screen actually needs them.
 const scripts = new Map();

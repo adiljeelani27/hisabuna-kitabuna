@@ -84,6 +84,15 @@ Build order. Tick an item only after its tests pass and it is committed.
       QuickAddActivity opens only the Phase 2 Quick Add sheet over the home screen
       and closes after save/cancel. Covered by `tests/widget.test.js` and the
       `widget` CDP scenario; native build verified.
+- [x] 29. Phase 4 - Account Transfer: drawer Transfer opens a form with amount,
+      From and To account chips, date and note; amount must be a whole number
+      above 0 and the two accounts must differ; a transfer is one transaction
+      row (`type: 'transfer'`) that moves account balances and Left without
+      counting in IN, OUT, Spent %, category totals or reports; history and
+      search show "Transfer", tapping edits it, delete updates both sides;
+      renaming/removing an account updates both sides; included in PDF, Excel
+      (Transfers sheet and account formulas) and backup validation/restore.
+      Covered by `tests/transfer.test.js` and the `transfer` CDP scenario.
 
 ## Release
 - [x] Debug APK -> release/Cashbook-debug.apk

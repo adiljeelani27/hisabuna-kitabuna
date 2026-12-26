@@ -1,11 +1,12 @@
 // Dashboard: balance block, period tabs, history list and the account bubble.
 
-import { summarize, filterPeriod, sortTransactions, resolveCategoryName, barWidths } from '../calc.js';
+import { summarize, filterPeriod, sortTransactions, displayCategoryName, barWidths } from '../calc.js';
 import { formatNumber, formatDateShort, periodLabel } from '../format.js';
 import { esc, periodTabsHTML, confirmSheet, toast } from '../ui.js';
 import { del } from '../db.js';
 import { removeSettlement } from '../debt-store.js';
 import { openTransactionSheet, openCategoryAssign } from './transaction.js';
+import { openTransferSheet } from './transfer.js';
 import { openAccountsSheet } from './accounts.js';
 
 const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
@@ -48,10 +49,14 @@ function activateRow(row) {
 // Deleting a settlement transaction must also take it off the liability
 // record, otherwise the debt would still look partly paid.
 async function deleteTransaction(tx, categories = []) {
-  const name = resolveCategoryName(tx.categoryId, categories);
+  const name = displayCategoryName(tx, categories);
+  const transfer = tx.type === 'transfer';
+  const detail = transfer
+    ? `Transfer · Rs ${formatNumber(tx.amount)} from ${tx.account} to ${tx.toAccount} on ${formatDateShort(tx.date)} will be removed and both balances updated.`
+    : `${name} · Rs ${formatNumber(tx.amount)} on ${formatDateShort(tx.date)} will be removed${tx.debtId ? ', and its liability record will be updated.' : '.'}`;
   const ok = await confirmSheet({
-    title: 'Delete transaction?',
-    message: `${name} · Rs ${formatNumber(tx.amount)} on ${formatDateShort(tx.date)} will be removed${tx.debtId ? ', and its liability record will be updated.' : '.'}`,
+    title: transfer ? 'Delete transfer?' : 'Delete transaction?',
+    message: detail,
     confirmText: 'Delete',
   });
   if (!ok) return;
@@ -64,7 +69,7 @@ async function deleteTransaction(tx, categories = []) {
   } else {
     await del('transactions', tx.id);
   }
-  toast('Transaction deleted');
+  toast(transfer ? 'Transfer deleted' : 'Transaction deleted');
   document.dispatchEvent(new Event('cashbook:data-changed'));
 }
 
@@ -128,19 +133,26 @@ export function renderDashboard(root, state) {
       ? `<div class="empty-state"><strong>Nothing here yet</strong></div>`
       : `<ul class="tx-list">
           ${rows.map((t) => {
-            const name = resolveCategoryName(t.categoryId, state.categories);
-            const uncategorized = name === 'Uncategorized';
+            const transfer = t.type === 'transfer';
+            const name = displayCategoryName(t, state.categories);
+            const uncategorized = !transfer && name === 'Uncategorized';
+            const sub = transfer
+              ? `${esc(t.account)} → ${esc(t.toAccount)} · ${esc(formatDateShort(t.date))}`
+              : `${esc(t.account)} · ${uncategorized
+                ? '<span class="link" data-assign="1">Add category</span>'
+                : esc(formatDateShort(t.date))}`;
+            const amount = transfer
+              ? `Rs ${esc(formatNumber(t.amount))}`
+              : `${t.type === 'income' ? '+' : '-'}${esc(formatNumber(t.amount))}`;
             return `
               <li class="tx-row" data-id="${esc(t.id)}">
                 <div class="tx-main">
                   <div class="tx-name">${esc(name)}</div>
-                  <div class="tx-sub">${esc(t.account)} · ${uncategorized
-                    ? '<span class="link" data-assign="1">Add category</span>'
-                    : esc(formatDateShort(t.date))}</div>
+                  <div class="tx-sub">${sub}</div>
                 </div>
                 <div class="tx-divider"></div>
-                <div class="tx-amount ${t.type}">${t.type === 'income' ? '+' : '-'}${esc(formatNumber(t.amount))}</div>
-                <button type="button" class="tx-quick-delete" data-delete="1" aria-label="Delete transaction" tabindex="-1">${TRASH}</button>
+                <div class="tx-amount ${t.type}">${amount}</div>
+                <button type="button" class="tx-quick-delete" data-delete="1" aria-label="Delete ${transfer ? 'transfer' : 'transaction'}" tabindex="-1">${TRASH}</button>
               </li>`;
           }).join('')}
         </ul>`}
@@ -212,6 +224,7 @@ export function renderDashboard(root, state) {
       openCategoryAssign(tx);
       return;
     }
-    openTransactionSheet({ tx });
+    if (tx.type === 'transfer') openTransferSheet({ tx });
+    else openTransactionSheet({ tx });
   };
 }

@@ -72,13 +72,14 @@ function rank(value, order) {
 export function sortTransactions(txs, mode = {}, { accounts = [], categories = [] } = {}) {
   const { key = 'date', dir = 'desc' } = mode || {};
   const accountOrder = accounts.slice();
-  const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
   return txs.slice().sort((a, b) => {
     if (key === 'amount' && a.amount !== b.amount) {
       return dir === 'asc' ? a.amount - b.amount : b.amount - a.amount;
     }
     if (key === 'type' && a.type !== b.type) {
-      const order = dir === 'asc' ? ['income', 'expense'] : ['expense', 'income'];
+      const order = dir === 'asc'
+        ? ['income', 'expense', 'transfer']
+        : ['transfer', 'expense', 'income'];
       return rank(a.type, order) - rank(b.type, order);
     }
     if (key === 'account') {
@@ -89,8 +90,8 @@ export function sortTransactions(txs, mode = {}, { accounts = [], categories = [
       if (left !== right) return left - right;
     }
     if (key === 'category') {
-      const left = categoryNames.get(a.categoryId) || 'Uncategorized';
-      const right = categoryNames.get(b.categoryId) || 'Uncategorized';
+      const left = displayCategoryName(a, categories);
+      const right = displayCategoryName(b, categories);
       const cmp = left.localeCompare(right, undefined, { sensitivity: 'base' });
       if (cmp !== 0) return dir === 'asc' ? cmp : -cmp;
     }
@@ -130,7 +131,16 @@ export function byAccount(txs, accounts = []) {
   for (const t of txs) {
     const name = t.account || 'Cash';
     if (!(name in result)) result[name] = 0;
-    result[name] += t.type === 'income' ? t.amount : -t.amount;
+    if (t.type === 'income') {
+      result[name] += t.amount;
+    } else if (t.type === 'expense') {
+      result[name] -= t.amount;
+    } else if (t.type === 'transfer') {
+      const to = t.toAccount || 'Cash';
+      if (!(to in result)) result[to] = 0;
+      result[name] -= t.amount;
+      result[to] += t.amount;
+    }
   }
   return result;
 }
@@ -157,6 +167,11 @@ export function leftByAccount(txs, accounts = []) {
     } else if (t.type === 'expense') {
       state.left -= t.amount;
       state.spentSince += t.amount;
+    } else if (t.type === 'transfer') {
+      const to = t.toAccount || 'Cash';
+      const other = ensure(to);
+      state.left -= t.amount;
+      other.left += t.amount;
     }
   }
   return result;
@@ -175,6 +190,12 @@ export function barWidths(sum) {
 export function resolveCategoryName(categoryId, categories) {
   const found = categories.find((c) => c.id === categoryId);
   return found ? found.name : 'Uncategorized';
+}
+
+// Transfer rows have no category; every list and report shows them as Transfer.
+export function displayCategoryName(tx, categories) {
+  if (tx && tx.type === 'transfer') return 'Transfer';
+  return resolveCategoryName(tx ? tx.categoryId : '', categories || []);
 }
 
 // IN/OUT per month for the reports comparison, oldest month first.

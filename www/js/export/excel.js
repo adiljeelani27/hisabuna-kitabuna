@@ -61,9 +61,10 @@ export async function exportExcel(state, { from, to }) {
   });
   headerRow.height = 22;
 
+  const typeLabel = (type) => type === 'income' ? 'Income' : type === 'transfer' ? 'Transfer' : 'Expense';
   rows.forEach((r, i) => {
     const row = ws.getRow(5 + i);
-    row.values = [r.date, r.type === 'income' ? 'Income' : 'Expense', r.category, r.account, r.note, r.in || null, r.out || null];
+    row.values = [r.date, typeLabel(r.type), r.category, r.account, r.note, r.in || null, r.out || null];
     row.getCell(6).numFmt = '#,##0';
     row.getCell(7).numFmt = '#,##0';
     row.getCell(6).font = font({ color: { argb: GREEN } });
@@ -94,6 +95,36 @@ export async function exportExcel(state, { from, to }) {
   ws.getCell(`F${sumRow}`).numFmt = '#,##0';
   ws.getCell(`F${sumRow}`).font = font({ bold: true });
 
+  // ---------- Transfers sheet, source of the transfer balance formulas ----------
+  const transfers = rows.filter((r) => r.type === 'transfer');
+  const tr = wb.addWorksheet('Transfers', { views: [{ state: 'frozen', ySplit: 4 }] });
+  tr.columns = [{ width: 13 }, { width: 18 }, { width: 18 }, { width: 16 }, { width: 30 }];
+  tr.mergeCells('A1:E1');
+  const trTitle = tr.getCell('A1');
+  trTitle.value = 'TRANSFERS';
+  trTitle.font = font({ size: 14, bold: true });
+  trTitle.fill = fill(CREAM);
+  tr.mergeCells('A2:E2');
+  const trSub = tr.getCell('A2');
+  trSub.value = `Account transfers · ${formatDateRange(from, to)} · PKR`;
+  trSub.font = font({ size: 10, color: { argb: 'FF6E6656' } });
+  trSub.fill = fill(CREAM);
+  ['Date', 'From', 'To', 'Amount (PKR)', 'Note'].forEach((text, i) => {
+    const cell = tr.getRow(4).getCell(i + 1);
+    cell.value = text;
+    cell.font = font({ bold: true, color: { argb: 'FFF3E9D3' } });
+    cell.fill = fill(DARK);
+    cell.border = border;
+    cell.alignment = { vertical: 'middle' };
+  });
+  tr.getRow(4).height = 22;
+  transfers.forEach((r, i) => {
+    const row = tr.getRow(5 + i);
+    row.values = [r.date, r.from, r.to, r.amount || null, r.note];
+    row.getCell(4).numFmt = '#,##0';
+    for (let c = 1; c <= 5; c++) row.getCell(c).border = border;
+  });
+
   // ---------- Accounts sheet, live formulas over the Transactions sheet ----------
   const acc = wb.addWorksheet('Accounts');
   acc.columns = [{ width: 16 }, { width: 14 }, { width: 14 }, { width: 14 }];
@@ -116,7 +147,9 @@ export async function exportExcel(state, { from, to }) {
     row.getCell(1).value = name;
     row.getCell(2).value = { formula: `SUMIF(Transactions!D:D,A${4 + i},Transactions!F:F)` };
     row.getCell(3).value = { formula: `SUMIF(Transactions!D:D,A${4 + i},Transactions!G:G)` };
-    row.getCell(4).value = { formula: `B${4 + i}-C${4 + i}` };
+    row.getCell(4).value = {
+      formula: `B${4 + i}-C${4 + i}+SUMIF(Transfers!C:C,A${4 + i},Transfers!D:D)-SUMIF(Transfers!B:B,A${4 + i},Transfers!D:D)`,
+    };
     for (let c = 2; c <= 4; c++) row.getCell(c).numFmt = '#,##0';
     row.getCell(4).font = font({ bold: true });
   });

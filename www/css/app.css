@@ -268,6 +268,7 @@ a { color: inherit; }
 .tx-amount { font-size: 22px; font-weight: 600; min-width: 104px; text-align: right; }
 .tx-amount.income { color: var(--green); }
 .tx-amount.expense { color: var(--red); }
+.tx-amount.transfer { color: var(--ink-soft); }
 
 /* Long press on a row slides out its delete action. */
 .tx-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -396,6 +397,7 @@ a { color: inherit; }
 }
 .type-banner.income { background: var(--green-btn); }
 .type-banner.expense { background: var(--red-btn); }
+.type-banner.transfer { background: var(--panel-dark); color: var(--panel-dark-ink); }
 .type-banner .type-sign { font-size: 32px; font-weight: 500; opacity: 0.85; }
 .type-banner .type-note {
   position: absolute;

@@ -32,8 +32,10 @@ export async function saveAccounts(names) {
 export function withUsed(configured, transactions) {
   const list = configured.slice();
   for (const t of transactions) {
-    const name = String(t.account ?? '').trim();
-    if (name && !list.includes(name)) list.push(name);
+    for (const raw of [t.account, t.toAccount]) {
+      const name = String(raw ?? '').trim();
+      if (name && !list.includes(name)) list.push(name);
+    }
   }
   return list;
 }
@@ -47,10 +49,16 @@ export async function renameAccount(oldName, newName, transactions) {
   if (!next.includes(name)) next.push(name);
   const saved = await saveAccounts(next);
   for (const t of transactions) {
+    let changed = false;
     if (t.account === oldName) {
       t.account = name;
-      await put('transactions', t);
+      changed = true;
     }
+    if (t.toAccount === oldName) {
+      t.toAccount = name;
+      changed = true;
+    }
+    if (changed) await put('transactions', t);
   }
   return saved;
 }
@@ -61,10 +69,16 @@ export async function removeAccount(name, transactions) {
   const list = await listAccounts();
   const saved = await saveAccounts(list.filter((n) => n !== name));
   for (const t of transactions) {
+    let changed = false;
     if (t.account === name) {
       t.account = 'Cash';
-      await put('transactions', t);
+      changed = true;
     }
+    if (t.toAccount === name) {
+      t.toAccount = 'Cash';
+      changed = true;
+    }
+    if (changed) await put('transactions', t);
   }
   return saved;
 }

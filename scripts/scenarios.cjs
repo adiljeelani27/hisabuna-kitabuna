@@ -2440,6 +2440,283 @@ const scenarios = {
       })()`);
     },
   },
+
+  // Phase 4: Account Transfer validation, balances, Left, history, search,
+  // edit/delete and backup/restore round-trip.
+  transfer: {
+    colorScheme: 'light',
+    async run({ evaluate, send }) {
+      return await evaluate(`(async () => {
+        const db = await import('./js/db.js');
+        const ui = await import('./js/ui.js');
+        const backup = await import('./js/backup.js');
+        const out = {};
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const clean = (s) => String(s || '').replace(/\\s+/g, ' ').trim();
+        const sheetHidden = () => document.querySelector('#sheet-backdrop').hidden;
+        const toastText = () => document.querySelector('#toast').innerText.trim();
+        const txCount = async () => (await db.getAll('transactions')).length;
+        const getTransfer = async () => (await db.getAll('transactions')).find(t => t.type === 'transfer');
+        const balance = () => ({
+          main: clean(document.querySelector('.balance-number')?.innerText),
+          out: clean(document.querySelector('.bl-left .amount')?.innerText),
+          in: clean(document.querySelector('.bl-right .amount')?.innerText),
+        });
+        const history = () => [...document.querySelectorAll('#screen-dashboard .tx-row')].map(r => ({
+          name: clean(r.querySelector('.tx-name')?.innerText),
+          sub: clean(r.querySelector('.tx-sub')?.innerText),
+          amount: clean(r.querySelector('.tx-amount')?.innerText),
+          cls: r.querySelector('.tx-amount')?.className || '',
+        }));
+        const filterChip = (rootSel, label) => {
+          const chip = [...document.querySelectorAll(rootSel + ' .chip')].find(c => c.innerText.trim() === label);
+          if (chip) chip.click();
+          return Boolean(chip);
+        };
+        const setDate = (value) => {
+          const input = document.querySelector('#tr-date');
+          input.value = value;
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        const openTransfer = async () => {
+          document.querySelector('#btn-menu').click();
+          await wait(150);
+          document.querySelector('[data-transfer]').click();
+          await wait(350);
+        };
+        const readAccounts = () => ({
+          total: clean(document.querySelector('#acc-total')?.innerText),
+          rows: [...document.querySelectorAll('#acc-list .list-row')].map(r => ({
+            name: r.dataset.name,
+            balance: clean(r.querySelector('.list-amount')?.innerText),
+            pill: clean(r.querySelector('.acc-left-pill')?.innerText),
+            pillClass: r.querySelector('.acc-left-pill')?.className || '',
+            meta: clean(r.querySelector('.acc-left-meta')?.innerText),
+          })),
+        });
+        const openAccounts = async () => {
+          document.querySelector('.balance-hit').click();
+          await wait(300);
+          return readAccounts();
+        };
+
+        // Seed real income/expense records across two accounts and a third
+        // empty account so transfer balance and Left math is visible.
+        await db.setSetting('accounts', ['Cash', 'Bank', 'Wallet']);
+        const cats = await db.getAll('categories');
+        const salary = cats.find(c => c.name === 'Salary');
+        const groceries = cats.find(c => c.name === 'Groceries');
+        const seed = (type, amount, account, date, createdAt, categoryId) => ({
+          id: crypto.randomUUID(), type, amount, account, date, createdAt,
+          categoryId, note: '',
+        });
+        for (const row of [
+          seed('income', 5000, 'Cash', '2026-12-01', 1, salary.id),
+          seed('income', 1000, 'Bank', '2026-12-02', 2, salary.id),
+          seed('expense', 700, 'Cash', '2026-12-03', 3, groceries.id),
+        ]) await db.add('transactions', row);
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await wait(500);
+
+        out.baseline = { balance: balance(), history: history(), count: await txCount() };
+
+        // Form structure and defaults.
+        await openTransfer();
+        out.form = {
+          open: !sheetHidden(),
+          banner: clean(document.querySelector('#sheet .type-banner')?.textContent),
+          labels: [...document.querySelectorAll('#sheet .field-label')].map(n => n.innerText.trim()),
+          fromChips: [...document.querySelectorAll('#tr-from-chips .chip')].map(c => c.innerText.trim()),
+          toChips: [...document.querySelectorAll('#tr-to-chips .chip')].map(c => c.innerText.trim()),
+          from: document.querySelector('#tr-from-chips .chip.active')?.innerText.trim(),
+          to: document.querySelector('#tr-to-chips .chip.active')?.innerText.trim(),
+          date: document.querySelector('#tr-date')?.value,
+          actions: [...document.querySelectorAll('#sheet .sheet-actions .btn')].map(n => n.innerText.trim()),
+        };
+
+        // Validation leaves the database untouched and the sheet open.
+        document.querySelector('#tr-amount').value = '0';
+        document.querySelector('#sheet form').requestSubmit();
+        await wait(140);
+        out.zeroAmount = { toast: toastText(), count: await txCount(), open: !sheetHidden() };
+
+        document.querySelector('#tr-amount').value = '500';
+        filterChip('#tr-from-chips', 'Bank');
+        filterChip('#tr-to-chips', 'Bank');
+        document.querySelector('#sheet form').requestSubmit();
+        await wait(140);
+        out.sameAccount = { toast: toastText(), count: await txCount(), open: !sheetHidden() };
+
+        filterChip('#tr-from-chips', 'Cash');
+        filterChip('#tr-to-chips', 'Bank');
+        setDate('');
+        document.querySelector('#sheet form').requestSubmit();
+        await wait(140);
+        out.noDate = { toast: toastText(), count: await txCount(), open: !sheetHidden() };
+
+        // Cancel saves nothing.
+        document.querySelector('#tr-amount').value = '2000';
+        setDate('2026-12-20');
+        document.querySelector('#tr-note').value = 'should not save';
+        document.querySelector('#tr-cancel').click();
+        await wait(180);
+        out.cancel = { closed: sheetHidden(), count: await txCount() };
+
+        // Create Cash -> Bank transfer.
+        await openTransfer();
+        document.querySelector('#tr-amount').value = '2000';
+        filterChip('#tr-from-chips', 'Cash');
+        filterChip('#tr-to-chips', 'Bank');
+        setDate('2026-12-20');
+        document.querySelector('#tr-note').value = 'savings';
+        document.querySelector('#sheet form').requestSubmit();
+        await wait(500);
+        const created = await getTransfer();
+        out.created = {
+          toast: toastText(),
+          closed: sheetHidden(),
+          count: await txCount(),
+          row: created ? {
+            type: created.type, amount: created.amount, account: created.account,
+            toAccount: created.toAccount, date: created.date, note: created.note,
+            hasCategory: Object.prototype.hasOwnProperty.call(created, 'categoryId'),
+          } : null,
+        };
+        out.afterCreate = {
+          balance: balance(),
+          history: history(),
+          transferRow: history().find(r => r.name === 'Transfer') || null,
+        };
+        out.accountsAfterCreate = await openAccounts();
+        ui.closeSheet();
+        await wait(150);
+
+        // Edit: moving the transfer to Bank -> Wallet updates both sides.
+        document.querySelector('#screen-dashboard .tx-row[data-id="' + created.id + '"]').click();
+        await wait(320);
+        out.editForm = {
+          banner: clean(document.querySelector('#sheet .type-banner')?.textContent),
+          amount: document.querySelector('#tr-amount')?.value,
+          from: document.querySelector('#tr-from-chips .chip.active')?.innerText.trim(),
+          to: document.querySelector('#tr-to-chips .chip.active')?.innerText.trim(),
+          date: document.querySelector('#tr-date')?.value,
+          note: document.querySelector('#tr-note')?.value,
+          actions: [...document.querySelectorAll('#sheet .sheet-actions .btn')].map(n => n.innerText.trim()),
+        };
+        document.querySelector('#tr-amount').value = '1500';
+        filterChip('#tr-from-chips', 'Bank');
+        filterChip('#tr-to-chips', 'Wallet');
+        setDate('2026-12-21');
+        document.querySelector('#tr-note').value = 'moved';
+        document.querySelector('#sheet form').requestSubmit();
+        await wait(500);
+        const edited = await getTransfer();
+        out.edited = {
+          toast: toastText(),
+          closed: sheetHidden(),
+          count: await txCount(),
+          row: edited ? {
+            amount: edited.amount, account: edited.account, toAccount: edited.toAccount,
+            date: edited.date, note: edited.note,
+          } : null,
+        };
+        out.afterEdit = {
+          balance: balance(),
+          history: history(),
+          transferRow: history().find(r => r.name === 'Transfer') || null,
+        };
+        out.accountsAfterEdit = await openAccounts();
+        ui.closeSheet();
+        await wait(150);
+
+        // Backup validation accepts the transfer and rejects a broken one.
+        const snapshot = {
+          app: 'cashbook', version: 1, exportedAt: new Date().toISOString(),
+          data: {
+            transactions: await db.getAll('transactions'),
+            categories: await db.getAll('categories'),
+            debts: await db.getAll('debts'),
+            settings: (await db.getAll('settings')).filter(s => !String(s.key).startsWith('pin')),
+          },
+        };
+        let validCount = -1;
+        try { validCount = backup.validateBackup(snapshot).transactions.length; } catch (e) { validCount = e.message; }
+        const bad = JSON.parse(JSON.stringify(snapshot));
+        const badTransfer = bad.data.transactions.find(t => t.type === 'transfer');
+        badTransfer.toAccount = '';
+        let badMsg = 'ACCEPTED?!';
+        try { backup.validateBackup(bad); } catch (e) { badMsg = e.message; }
+        out.backupCheck = { validCount, badMsg };
+
+        // Delete the transfer from the edit sheet (with confirmation).
+        document.querySelector('#screen-dashboard .tx-row[data-id="' + created.id + '"]').click();
+        await wait(320);
+        document.querySelector('#tr-delete').click();
+        await wait(200);
+        out.deleteConfirm = {
+          title: clean(document.querySelector('#sheet .sheet-title')?.innerText),
+          message: clean(document.querySelector('#sheet .muted')?.innerText),
+        };
+        document.querySelector('#sheet [data-act="ok"]').click();
+        await wait(500);
+        out.deleted = {
+          toast: toastText(),
+          closed: sheetHidden(),
+          count: await txCount(),
+          transferLeft: Boolean(await getTransfer()),
+          balance: balance(),
+          history: history(),
+        };
+        out.accountsAfterDelete = await openAccounts();
+        ui.closeSheet();
+        await wait(150);
+
+        // Restore the snapshot: the transfer returns and balances update again.
+        const file = new File([JSON.stringify(snapshot)], 'backup.json', { type: 'application/json' });
+        const restored = await backup.restoreBackupFile(file);
+        document.dispatchEvent(new Event('cashbook:data-changed'));
+        await wait(550);
+        const restoredTransfer = await getTransfer();
+        out.restore = {
+          restoredTx: restored.transactions,
+          count: await txCount(),
+          transfer: restoredTransfer ? {
+            amount: restoredTransfer.amount, account: restoredTransfer.account,
+            toAccount: restoredTransfer.toAccount, date: restoredTransfer.date,
+            note: restoredTransfer.note,
+          } : null,
+          balance: balance(),
+          transferRow: history().find(r => r.name === 'Transfer') || null,
+        };
+
+        // Search: Transfer chip finds the transfer and tapping opens edit.
+        document.querySelector('#btn-menu').click();
+        await wait(150);
+        document.querySelector('[data-nav="search"]').click();
+        await wait(300);
+        out.search = {
+          chips: [...document.querySelectorAll('#type-chips .chip')].map(c => c.innerText.trim()),
+        };
+        filterChip('#type-chips', 'Transfer');
+        await wait(200);
+        out.search.transferResults = [...document.querySelectorAll('#search-results .tx-row')].map(r => ({
+          name: clean(r.querySelector('.tx-name')?.innerText),
+          sub: clean(r.querySelector('.tx-sub')?.innerText),
+          amount: clean(r.querySelector('.tx-amount')?.innerText),
+        }));
+        const searchRow = document.querySelector('#search-results .tx-row');
+        if (searchRow) searchRow.click();
+        await wait(320);
+        out.search.editOpen = {
+          banner: clean(document.querySelector('#sheet .type-banner')?.textContent),
+          amount: document.querySelector('#tr-amount')?.value,
+        };
+        ui.closeSheet();
+        await wait(150);
+        return out;
+      })()`);
+    },
+  },
 };
 
 module.exports = { scenarios };

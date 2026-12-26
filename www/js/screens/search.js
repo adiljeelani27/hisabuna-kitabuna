@@ -1,13 +1,14 @@
 // Search and filter sheet, opened from the right header icon. One box covers
 // the cashbook transactions and the Liabilities & Receivables records.
 
-import { resolveCategoryName, sortTransactions } from '../calc.js';
+import { displayCategoryName, sortTransactions } from '../calc.js';
 import { withUsed } from '../accounts.js';
 import { debtInfo, statusLabel, sortDebts, dueLabel, todayStr } from '../debts.js';
 import { dueState } from '../debt-view.js';
 import { formatNumber, formatDateShort } from '../format.js';
 import { esc, el, openSheet } from '../ui.js';
 import { openTransactionSheet } from './transaction.js';
+import { openTransferSheet } from './transfer.js';
 import { openDebtDetail } from './debts.js';
 
 export function openSearchSheet(state) {
@@ -28,6 +29,7 @@ export function openSearchSheet(state) {
           <button type="button" class="chip active" data-type="all">All</button>
           <button type="button" class="chip" data-type="income">Income</button>
           <button type="button" class="chip" data-type="expense">Expense</button>
+          <button type="button" class="chip" data-type="transfer">Transfer</button>
           <button type="button" class="chip" data-type="payable">Payable</button>
           <button type="button" class="chip" data-type="receivable">Receivable</button>
         </div>
@@ -68,7 +70,7 @@ export function openSearchSheet(state) {
   const draw = () => {
     const today = todayStr();
     const text = filters.text.toLowerCase();
-    const txType = filters.type === 'all' || filters.type === 'income' || filters.type === 'expense';
+    const txType = filters.type === 'all' || filters.type === 'income' || filters.type === 'expense' || filters.type === 'transfer';
     // Category and account belong to transactions, so a debt kind (or one of
     // those filters) narrows the list to the cashbook side.
     const debtType = (filters.type === 'all' || filters.type === 'payable' || filters.type === 'receivable')
@@ -80,10 +82,10 @@ export function openSearchSheet(state) {
     }).filter((t) => {
       if (filters.type !== 'all' && t.type !== filters.type) return false;
       if (filters.categoryId !== 'all' && t.categoryId !== filters.categoryId) return false;
-      if (filters.account !== 'all' && t.account !== filters.account) return false;
+      if (filters.account !== 'all' && t.account !== filters.account && t.toAccount !== filters.account) return false;
       if (text) {
-        const name = resolveCategoryName(t.categoryId, state.categories);
-        const hay = `${name} ${t.note || ''} ${t.account} ${t.amount} ${t.date} ${formatDateShort(t.date)}`;
+        const name = displayCategoryName(t, state.categories);
+        const hay = `${name} ${t.note || ''} ${t.account} ${t.toAccount || ''} ${t.amount} ${t.date} ${formatDateShort(t.date)}`;
         if (!hay.toLowerCase().includes(text)) return false;
       }
       return true;
@@ -102,15 +104,22 @@ export function openSearchSheet(state) {
     }), state.sortDebts);
 
     const txHTML = currentTx.map((t) => {
-      const name = resolveCategoryName(t.categoryId, state.categories);
+      const transfer = t.type === 'transfer';
+      const name = displayCategoryName(t, state.categories);
+      const sub = transfer
+        ? `${esc(t.account)} → ${esc(t.toAccount)} · ${esc(formatDateShort(t.date))}`
+        : `${esc(t.account)} · ${esc(formatDateShort(t.date))}`;
+      const amount = transfer
+        ? `Rs ${esc(formatNumber(t.amount))}`
+        : `${t.type === 'income' ? '+' : '-'}${esc(formatNumber(t.amount))}`;
       return `
         <li class="tx-row" data-id="${esc(t.id)}">
           <div class="tx-main">
             <div class="tx-name">${esc(name)}</div>
-            <div class="tx-sub">${esc(t.account)} · ${esc(formatDateShort(t.date))}${t.note ? ` · ${esc(t.note)}` : ''}</div>
+            <div class="tx-sub">${sub}${t.note ? ` · ${esc(t.note)}` : ''}</div>
           </div>
           <div class="tx-divider"></div>
-          <div class="tx-amount ${t.type}">${t.type === 'income' ? '+' : '-'}${esc(formatNumber(t.amount))}</div>
+          <div class="tx-amount ${t.type}">${amount}</div>
         </li>`;
     }).join('');
 
@@ -176,7 +185,8 @@ export function openSearchSheet(state) {
     const txRow = e.target.closest('.tx-row');
     if (txRow) {
       const tx = currentTx.find((t) => t.id === txRow.dataset.id);
-      if (tx) openTransactionSheet({ tx });
+      if (tx && tx.type === 'transfer') openTransferSheet({ tx });
+      else if (tx) openTransactionSheet({ tx });
       return;
     }
     const debtRow = e.target.closest('.debt-row');

@@ -20,6 +20,7 @@ import { openTransactionSheet } from './screens/transaction.js';
 import { openAccountsSheet } from './screens/accounts.js';
 import { renderDebts, openDebtDetail, prepareDebtFromNotification, fitCardAmounts } from './screens/debts.js';
 import { openQuickAdd } from './quick-add.js';
+import { openTransferSheet } from './screens/transfer.js';
 import { quickAddLaunchMode, closeQuickAddWidget } from './widget.js';
 import { hasPin, promptPin, verifyPin } from './pin.js';
 
@@ -390,6 +391,11 @@ async function boot() {
     if (e.target.closest('[data-quick-add]')) {
       showDrawer(false);
       openQuickAdd({ mode: 'app' });
+      return;
+    }
+    if (e.target.closest('[data-transfer]')) {
+      showDrawer(false);
+      openTransferSheet();
       return;
     }
     if (e.target.closest('[data-accounts]')) {

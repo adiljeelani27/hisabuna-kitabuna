@@ -129,7 +129,7 @@ export function openAccountsSheet(transactions, accounts, { readOnly = false } =
       }
 
       if (btn.dataset.act === 'delete') {
-        const used = txs.filter((t) => t.account === name).length;
+        const used = txs.filter((t) => t.account === name || t.toAccount === name).length;
         const ok = await confirmSheet({
           title: `Delete "${name}"?`,
           message: used > 0

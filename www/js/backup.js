@@ -38,10 +38,16 @@ export function validateBackup(payload) {
     throw new Error('Backup is missing data sections');
   }
   for (const t of d.transactions) {
-    if (typeof t.id !== 'string' || !['income', 'expense'].includes(t.type) ||
+    if (typeof t.id !== 'string' || !['income', 'expense', 'transfer'].includes(t.type) ||
         !Number.isInteger(t.amount) || t.amount <= 0 ||
         !DATE_RE.test(String(t.date)) || typeof t.account !== 'string') {
       throw new Error('Backup has an invalid transaction');
+    }
+    if (t.type === 'transfer') {
+      if (!t.account || typeof t.toAccount !== 'string' || !t.toAccount ||
+          t.toAccount === t.account) {
+        throw new Error('Backup has an invalid transfer');
+      }
     }
   }
   for (const c of d.categories) {
