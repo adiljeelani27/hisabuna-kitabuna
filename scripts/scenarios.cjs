@@ -2404,6 +2404,42 @@ const scenarios = {
       })()`);
     },
   },
+
+  // Phase 3: Settings Add Widget row and fallback instructions when native
+  // pinning is unavailable (desktop/browser preview).
+  widget: {
+    colorScheme: 'light',
+    async run({ evaluate }) {
+      return await evaluate(`(async () => {
+        const out = {};
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        document.querySelector('#btn-menu').click();
+        await wait(150);
+        document.querySelector('[data-nav="settings"]').click();
+        await wait(250);
+        const add = document.querySelector('#widget-add');
+        const row = add?.closest('.list-row');
+        out.row = {
+          exists: Boolean(add),
+          label: add?.innerText.trim(),
+          title: row?.querySelector('.list-title')?.innerText.trim(),
+          sub: row?.querySelector('.list-sub')?.innerText.trim(),
+        };
+        add.click();
+        await wait(250);
+        out.sheet = {
+          open: !document.querySelector('#sheet-backdrop').hidden,
+          title: document.querySelector('#sheet .sheet-title')?.innerText.trim(),
+          steps: [...document.querySelectorAll('.widget-steps li')].map(n => n.innerText.trim()),
+          done: Boolean(document.querySelector('#widget-steps-done')),
+        };
+        document.querySelector('#widget-steps-done').click();
+        await wait(120);
+        out.closed = document.querySelector('#sheet-backdrop').hidden;
+        return out;
+      })()`);
+    },
+  },
 };
 
 module.exports = { scenarios };

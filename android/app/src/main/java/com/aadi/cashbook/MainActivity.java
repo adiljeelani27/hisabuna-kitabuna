@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(RemindersPlugin.class);
         registerPlugin(DailyCheckinPlugin.class);
         registerPlugin(FileSaverPlugin.class);
+        registerPlugin(QuickAddWidgetPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

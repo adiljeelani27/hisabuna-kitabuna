@@ -20,6 +20,7 @@ import { openTransactionSheet } from './screens/transaction.js';
 import { openAccountsSheet } from './screens/accounts.js';
 import { renderDebts, openDebtDetail, prepareDebtFromNotification, fitCardAmounts } from './screens/debts.js';
 import { openQuickAdd } from './quick-add.js';
+import { quickAddLaunchMode, closeQuickAddWidget } from './widget.js';
 import { hasPin, promptPin, verifyPin } from './pin.js';
 
 const state = {
@@ -295,6 +296,24 @@ async function lockApp() {
 
 async function boot() {
   applyTheme();
+  const launchMode = await quickAddLaunchMode();
+  if (launchMode === 'widget') {
+    document.documentElement.classList.add('quick-add-mode');
+    await init();
+    const App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (App && App.addListener) {
+      App.addListener('backButton', () => {
+        closeSheet();
+        closeQuickAddWidget();
+      });
+    }
+    await openQuickAdd({
+      mode: 'widget',
+      onClose: () => { closeQuickAddWidget(); },
+    });
+    document.documentElement.dataset.ready = '1';
+    return;
+  }
   await init();
   // brand before the lock so the PIN screen shows the right name
   state.appName = await getSetting('appName', DEFAULT_CASHBOOK_NAME);

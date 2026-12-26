@@ -994,6 +994,8 @@ input.debt-search:focus { border-color: var(--focus); outline: none; }
 .qa-pay-amt { flex: none; font-size: 18px; font-weight: 600; white-space: nowrap; }
 .qa-pay-amt.receivable { color: var(--green); }
 .qa-pay-amt.payable { color: var(--red); }
+.widget-steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; font-size: 16px; }
+.widget-steps li { padding-left: 2px; }
 
 /* Fullscreen translucent activity used by the home-screen widget. */
 html.quick-add-mode,

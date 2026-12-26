@@ -7,6 +7,7 @@ import { setSetting } from '../db.js';
 import { APP_NAME, DEFAULT_CASHBOOK_NAME, DEFAULT_DEBTS_NAME } from '../brand.js';
 import { exportBackup, restoreBackupFile, pickFile } from '../backup.js';
 import { openAccountsSheet } from './accounts.js';
+import { requestQuickAddWidget, openWidgetStepsSheet } from '../widget.js';
 import {
   getReminderSettings, saveReminderSettings, reconcileReminders,
   remindersSupported, notificationPermission, askNotificationPermission, sendTestReminder,
@@ -72,6 +73,17 @@ export async function renderSettings(root, state) {
           <div class="list-title">Accounts</div>
         </div>
         <button class="btn btn-ghost" style="height:40px;padding:0 16px" id="accounts-manage">Manage</button>
+      </li>
+    </ul>
+
+    <div class="caps-sm" style="margin:26px 0 8px">Quick Add</div>
+    <ul class="list">
+      <li class="list-row">
+        <div class="grow">
+          <div class="list-title">Quick Add widget</div>
+          <div class="list-sub">1×1 button for the home screen</div>
+        </div>
+        <button class="btn btn-ghost" style="height:40px;padding:0 16px" id="widget-add">Add Widget</button>
       </li>
     </ul>
 
@@ -173,6 +185,15 @@ export async function renderSettings(root, state) {
 
   root.querySelector('#accounts-manage').addEventListener('click', () => {
     openAccountsSheet(state.transactions, state.accounts);
+  });
+
+  root.querySelector('#widget-add').addEventListener('click', async () => {
+    const result = await requestQuickAddWidget();
+    if (result === 'requested') {
+      toast('Confirm on your home screen');
+      return;
+    }
+    openWidgetStepsSheet().catch(() => toast('Could not open steps'));
   });
 
   // One rename sheet for both sections; the official app name is untouched.

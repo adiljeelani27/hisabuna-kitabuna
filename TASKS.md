@@ -78,6 +78,12 @@ Build order. Tick an item only after its tests pass and it is committed.
       validation, defaults and stores as the full forms; Record Payment lists
       open records by remaining amount and rejects overpayment; Cancel saves
       nothing; Saved toast closes. Covered by the `quickadd` CDP scenario.
+- [x] 28. Phase 3 - Quick Add home-screen widget: 1x1 "Quick Add" widget with
+      preview icon, Settings "Add Widget" through `AppWidgetManager.requestPinAppWidget`
+      (Android 8+) with manual fallback steps, no extra permission, translucent
+      QuickAddActivity opens only the Phase 2 Quick Add sheet over the home screen
+      and closes after save/cancel. Covered by `tests/widget.test.js` and the
+      `widget` CDP scenario; native build verified.
 
 ## Release
 - [x] Debug APK -> release/Cashbook-debug.apk
