@@ -108,6 +108,14 @@ Build order. Tick an item only after its tests pass and it is committed.
       date. Covered by `tests/auto-report.test.js` and the `autoreport` CDP
       scenario; native debug/release builds verified.
 
+- [x] 31. Quick Add review fixes: uses the provided mockups (floating rounded
+      card, 2-column tabs plus lime Record Payment, formatted date, clean
+      Record Payment list and settlement form); Quick Add removed from the
+      three-line drawer menu; widget compact app-icon square (cream, green plus,
+      red underline) with label below; returning from the widget syncs shared
+      IndexedDB so new widget entries appear in the app. Covered by the
+      `quickadd`/`widget` CDP scenarios and `tests/widget.test.js`.
+
 ## Release
 - [x] Debug APK -> release/Cashbook-debug.apk
 - [x] Signed release APK -> release/Cashbook.apk (+ KEYSTORE_INFO.txt)

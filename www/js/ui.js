@@ -38,9 +38,10 @@ export function toast(message) {
 // its promise when the user taps the empty backdrop instead of a button.
 let dismissHandler = null;
 
-export function openSheet(content, { onDismiss = null, className = '' } = {}) {
+export function openSheet(content, { onDismiss = null, className = '', backdropClassName = '' } = {}) {
   const backdrop = $('#sheet-backdrop');
   const sheet = $('#sheet');
+  backdrop.className = backdropClassName ? `sheet-backdrop ${backdropClassName}` : 'sheet-backdrop';
   sheet.className = className ? `sheet ${className}` : 'sheet';
   sheet.replaceChildren(content);
   backdrop.hidden = false;
@@ -52,6 +53,7 @@ export function openSheet(content, { onDismiss = null, className = '' } = {}) {
 export function closeSheet() {
   const backdrop = $('#sheet-backdrop');
   backdrop.hidden = true;
+  backdrop.className = 'sheet-backdrop';
   const sheet = $('#sheet');
   sheet.className = 'sheet';
   sheet.replaceChildren();

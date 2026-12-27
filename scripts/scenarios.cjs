@@ -2225,16 +2225,15 @@ const scenarios = {
   quickadd: {
     colorScheme: 'light',
     async run({ evaluate, send }) {
-      return await evaluate(`(async () => {
+      const out = await evaluate(`(async () => {
         const db = await import('./js/db.js');
         const debtStore = await import('./js/debt-store.js');
         const ui = await import('./js/ui.js');
+        const quickAdd = await import('./js/quick-add.js');
         const out = {};
         const wait = (ms) => new Promise(r => setTimeout(r, ms));
         const open = async () => {
-          document.querySelector('#btn-menu').click();
-          await wait(150);
-          document.querySelector('[data-quick-add]').click();
+          await quickAdd.openQuickAdd({ mode: 'app' });
           await wait(350);
         };
         const tabs = () => [...document.querySelectorAll('.qa-tab')].map(b => b.innerText.trim());
@@ -2244,15 +2243,32 @@ const scenarios = {
         const txCount = async () => (await db.getAll('transactions')).length;
         const debtCount = async () => (await db.getAll('debts')).length;
 
+        out.drawer = {
+          quickAdd: Boolean(document.querySelector('#drawer [data-quick-add]')),
+          links: [...document.querySelectorAll('#drawer .drawer-link')].map(b => b.textContent.trim()),
+        };
         out.startCounts = { tx: await txCount(), debts: await debtCount() };
         await open();
+        const paymentTab = document.querySelector('[data-qa-tab="payment"]');
+        const tabBox = document.querySelector('.qa-tabs');
         out.tabs = tabs();
         out.initial = {
           active: activeTab(),
           title: document.querySelector('.qa-head .sheet-title')?.innerText.trim(),
+          handle: Boolean(document.querySelector('.qa-sheet .sheet-handle')),
           amountField: Boolean(document.querySelector('#qa-amount')),
           personField: Boolean(document.querySelector('#qa-debt-person')),
           paymentList: Boolean(document.querySelector('.qa-payment-list')),
+          dateDisplay: document.querySelector('[data-date-display="qa-date"]')?.innerText.trim(),
+          notePlaceholder: document.querySelector('#qa-note')?.placeholder,
+          tabColumns: getComputedStyle(tabBox).gridTemplateColumns.split(' ').length,
+          paymentFullRow: Math.abs(paymentTab.getBoundingClientRect().width - tabBox.getBoundingClientRect().width) < 2,
+          paymentBg: getComputedStyle(paymentTab).backgroundColor,
+          activeBg: getComputedStyle(document.querySelector('.qa-tab.active')).backgroundColor,
+          floating: (() => {
+            const r = document.querySelector('.qa-sheet').getBoundingClientRect();
+            return { left: Math.round(r.left), right: Math.round(window.innerWidth - r.right), top: Math.round(r.top), bottom: Math.round(window.innerHeight - r.bottom), radius: getComputedStyle(document.querySelector('.qa-sheet')).borderRadius };
+          })(),
         };
 
         // Invalid expense saves nothing and keeps the sheet open.
@@ -2343,17 +2359,25 @@ const scenarios = {
         await wait(300);
         out.paymentList = {
           active: activeTab(),
+          title: document.querySelector('.qa-head .sheet-title')?.innerText.trim(),
+          tabsHidden: document.querySelector('.qa-tabs')?.hidden,
           rows: [...document.querySelectorAll('.qa-pay-row')].map(r => r.innerText.trim().replace(/\\s+/g, ' ')),
           groups: [...document.querySelectorAll('.qa-group-head')].map(n => n.innerText.trim()),
+          cancel: document.querySelector('.qa-payment-list #qa-cancel')?.innerText.trim(),
         };
 
         // Selecting the receivable opens "Record received" prefilled to remaining.
         [...document.querySelectorAll('.qa-pay-row')].find(r => r.innerText.includes('Bilal')).click();
         await wait(220);
         out.settleForm = {
-          title: document.querySelector('.qa-subtitle')?.innerText.trim(),
+          title: document.querySelector('.qa-head .sheet-title')?.innerText.trim(),
+          sub: document.querySelector('.qa-sub')?.innerText.trim(),
+          tabsHidden: document.querySelector('.qa-tabs')?.hidden,
           amount: document.querySelector('#qa-settle-amount')?.value,
           accounts: [...document.querySelectorAll('#qa-settle-accounts .chip')].map(c => c.innerText.trim()),
+          dateDisplay: document.querySelector('[data-date-display="qa-settle-date"]')?.innerText.trim(),
+          notePlaceholder: document.querySelector('#qa-settle-note')?.placeholder,
+          saveBg: getComputedStyle(document.querySelector('#qa-save')).backgroundColor,
         };
         const beforeOver = await txCount();
         document.querySelector('#qa-settle-amount').value = '501';
@@ -2395,13 +2419,39 @@ const scenarios = {
           debtDelta: (await debtCount()) - beforeCancel.debts,
         };
 
-        document.querySelector('#btn-menu').click();
-        await wait(150);
-        document.querySelector('[data-quick-add]').click();
-        await wait(350);
+        await open();
+        await wait(900);
         out.finalCounts = { tx: await txCount(), debts: await debtCount() };
         return out;
       })()`);
+      await evaluate(`(async () => {
+        const ui = await import('./js/ui.js');
+        ui.closeSheet();
+        const q = await import('./js/quick-add.js');
+        await q.openQuickAdd({ mode: 'app', initialTab: 'payment' });
+        await new Promise(r => setTimeout(r, 400));
+      })()`);
+      const paymentShot = await send('Page.captureScreenshot', { format: 'png' });
+      await evaluate(`(async () => {
+        document.querySelector('.qa-pay-row').click();
+        await new Promise(r => setTimeout(r, 300));
+      })()`);
+      const receivedShot = await send('Page.captureScreenshot', { format: 'png' });
+      await evaluate(`(async () => {
+        const ui = await import('./js/ui.js');
+        ui.closeSheet();
+        const q = await import('./js/quick-add.js');
+        await q.openQuickAdd({ mode: 'app' });
+        await new Promise(r => setTimeout(r, 350));
+      })()`);
+      return {
+        ...out,
+        __files: [
+          { name: 'quickadd-payment.png', base64: paymentShot.data },
+          { name: 'quickadd-received.png', base64: receivedShot.data },
+        ],
+        __dir: 'screens',
+      };
     },
   },
 
@@ -2413,6 +2463,26 @@ const scenarios = {
       return await evaluate(`(async () => {
         const out = {};
         const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        // Simulate a widget entry saved in the shared IndexedDB while this app
+        // was in the background; it must appear after the app becomes visible.
+        const db = await import('./js/db.js');
+        const cats = await db.listCategories();
+        const cat = cats.find(c => c.type === 'expense');
+        const rowsNow = () => document.querySelectorAll('#screen-dashboard .tx-row').length;
+        const beforeRows = rowsNow();
+        await db.add('transactions', {
+          id: crypto.randomUUID(), createdAt: Date.now(), type: 'expense', amount: 321,
+          categoryId: cat.id, account: 'Cash', date: '2026-12-27', note: 'widget entry sim',
+        });
+        const staleRows = rowsNow();
+        const ownDesc = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+        document.dispatchEvent(new Event('visibilitychange'));
+        await wait(650);
+        const afterRows = rowsNow();
+        if (ownDesc) Object.defineProperty(document, 'visibilityState', ownDesc);
+        else delete document.visibilityState;
+        out.resumeSync = { beforeRows, staleRows, afterRows, synced: afterRows === beforeRows + 1 };
         document.querySelector('#btn-menu').click();
         await wait(150);
         document.querySelector('[data-nav="settings"]').click();

@@ -8,7 +8,7 @@ import { listDebts, createDebt, recordSettlement } from './debt-store.js';
 import { KIND_META, debtInfo, paymentError, validateDebtInput } from './debts.js';
 import { getReminderSettings } from './reminders.js';
 import { esc, el, openSheet, closeSheet, toast, todayStr } from './ui.js';
-import { formatNumber } from './format.js';
+import { formatNumber, formatDateFull } from './format.js';
 
 const TABS = [
   ['expense', 'Expense'],
@@ -17,8 +17,6 @@ const TABS = [
   ['receivable', 'Receivable'],
   ['payment', 'Record Payment'],
 ];
-
-const PENCIL = '<svg class="chip-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>';
 
 function emitChanged() {
   document.dispatchEvent(new Event('cashbook:data-changed'));
@@ -43,6 +41,32 @@ function amountErrorForTransaction(raw) {
 function accountChips(accounts, selected) {
   return accounts.map((a) =>
     `<button type="button" class="chip ${a === selected ? 'active' : ''}" data-account="${esc(a)}">${esc(a)}</button>`).join('');
+}
+
+// A native date input stays underneath a formatted label ("26 Dec 2026") so
+// the picker and validation behave exactly like the full forms.
+function dateFieldHTML({ id, value = '', optional = false }) {
+  const empty = optional ? 'No due date' : 'Pick a date';
+  const shown = value ? formatDateFull(value) : empty;
+  return `
+    <div class="date-field">
+      <input type="date" id="${id}" value="${esc(value)}"${optional ? '' : ' required'}>
+      <span class="date-display${value ? '' : ' placeholder'}" data-date-display="${id}" data-empty="${esc(empty)}">${esc(shown)}</span>
+    </div>`;
+}
+
+function bindDateFields(node) {
+  for (const input of node.querySelectorAll('.date-field input[type="date"]')) {
+    const display = input.parentElement.querySelector('.date-display');
+    const update = () => {
+      const value = input.value;
+      display.textContent = value ? formatDateFull(value) : (display.dataset.empty || '');
+      display.classList.toggle('placeholder', !value);
+    };
+    input.addEventListener('input', update);
+    input.addEventListener('change', update);
+    update();
+  }
 }
 
 export async function openQuickAdd({
@@ -74,9 +98,8 @@ export async function openQuickAdd({
 
   const root = el(`
     <div class="quick-add">
-      <div class="sheet-handle"></div>
       <div class="qa-head">
-        <h2 class="sheet-title">Quick Add</h2>
+        <h2 class="sheet-title" id="qa-title">Quick Add</h2>
       </div>
       <div class="qa-tabs" role="tablist" aria-label="Quick Add type">
         ${TABS.map(([key, label]) =>
@@ -88,6 +111,12 @@ export async function openQuickAdd({
   `);
 
   const body = () => root.querySelector('#qa-body');
+  const title = () => root.querySelector('#qa-title');
+  const tabs = () => root.querySelector('.qa-tabs');
+  const setView = (heading, showTabs) => {
+    title().textContent = heading;
+    tabs().hidden = !showTabs;
+  };
   const setActiveTab = (tab) => {
     activeTab = tab;
     for (const button of root.querySelectorAll('[data-qa-tab]')) {
@@ -113,6 +142,7 @@ export async function openQuickAdd({
 
   // ---------- Expense / Income: same fields and validation as transaction.js ----------
   async function renderTransactionForm(type, token) {
+    setView('Quick Add', true);
     let allCategories = await listCategories();
     let categories = allCategories.filter((c) => c.type === type);
     const accounts = withUsed(await listAccounts(), await getAll('transactions'));
@@ -121,7 +151,6 @@ export async function openQuickAdd({
     const state = {
       categoryId: categories[0]?.id ?? '',
       account: accounts[0] || 'Cash',
-      date: todayStr(),
     };
     let renaming = null;
 
@@ -153,7 +182,7 @@ export async function openQuickAdd({
 
         <div class="field">
           <label class="field-label caps-sm" for="qa-date">Date</label>
-          <input id="qa-date" type="date" value="${esc(state.date)}" required>
+          ${dateFieldHTML({ id: 'qa-date', value: todayStr() })}
         </div>
 
         <div class="field">
@@ -170,7 +199,7 @@ export async function openQuickAdd({
 
     const drawCats = () => {
       node.querySelector('#qa-cat-chips').innerHTML = categories.map((c) => `
-        <button type="button" class="chip ${c.id === state.categoryId ? 'active' : ''}" data-id="${esc(c.id)}">${esc(c.name)}${c.id === state.categoryId ? PENCIL : ''}</button>`).join('')
+        <button type="button" class="chip ${c.id === state.categoryId ? 'active' : ''}" data-id="${esc(c.id)}">${esc(c.name)}</button>`).join('')
         + '<button type="button" class="chip add" data-new="1">+ New</button>';
     };
 
@@ -224,6 +253,7 @@ export async function openQuickAdd({
 
     body().replaceChildren(node);
     drawCats();
+    bindDateFields(node);
 
     node.querySelector('#qa-cat-chips').addEventListener('click', (e) => {
       const chip = e.target.closest('.chip');
@@ -256,7 +286,6 @@ export async function openQuickAdd({
       state.account = chip.dataset.account;
       for (const c of node.querySelectorAll('#qa-acc-chips .chip')) c.classList.toggle('active', c === chip);
     });
-    node.querySelector('#qa-date').addEventListener('change', (e) => { state.date = e.target.value; });
     node.querySelector('#qa-cancel').addEventListener('click', finishCancel);
     node.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -272,7 +301,8 @@ export async function openQuickAdd({
         toast('Pick a category');
         return;
       }
-      if (!state.date) {
+      const date = node.querySelector('#qa-date').value;
+      if (!date) {
         toast('Pick a date');
         return;
       }
@@ -283,7 +313,7 @@ export async function openQuickAdd({
         amount: Number(String(amountRaw).trim()),
         categoryId: state.categoryId,
         account: state.account,
-        date: state.date,
+        date,
         note: node.querySelector('#qa-note').value.trim(),
       });
       finishSaved();
@@ -292,6 +322,7 @@ export async function openQuickAdd({
 
   // ---------- Payable / Receivable: same fields and validation as openDebtForm ----------
   async function renderDebtForm(kind, token) {
+    setView('Quick Add', true);
     const meta = KIND_META[kind];
     const reminderSettings = await getReminderSettings();
     if (!stillCurrent(token)) return;
@@ -310,12 +341,12 @@ export async function openQuickAdd({
 
         <div class="field">
           <label class="field-label caps-sm" for="qa-debt-date">Date</label>
-          <input type="date" id="qa-debt-date" value="${esc(todayStr())}" required>
+          ${dateFieldHTML({ id: 'qa-debt-date', value: todayStr() })}
         </div>
 
         <div class="field">
           <label class="field-label caps-sm" for="qa-debt-due">Due date (optional)</label>
-          <input type="date" id="qa-debt-due">
+          ${dateFieldHTML({ id: 'qa-debt-due', value: '', optional: true })}
         </div>
 
         <div class="field">
@@ -339,6 +370,7 @@ export async function openQuickAdd({
     `);
 
     body().replaceChildren(node);
+    bindDateFields(node);
     node.querySelector('#qa-debt-person').focus({ preventScroll: true });
     node.querySelector('#qa-cancel').addEventListener('click', finishCancel);
     node.addEventListener('submit', async (e) => {
@@ -366,6 +398,7 @@ export async function openQuickAdd({
 
   // ---------- Record Payment: open receivables/payables, then settlement form ----------
   async function renderPaymentList(token) {
+    setView('Record Payment', false);
     const debts = (await listDebts())
       .filter((record) => debtInfo(record).remaining > 0)
       .sort((a, b) => {
@@ -376,14 +409,10 @@ export async function openQuickAdd({
 
     const rows = (kind) => debts.filter((record) => record.kind === kind).map((record) => {
       const info = debtInfo(record);
-      const meta = KIND_META[record.kind];
       return `
         <button type="button" class="qa-pay-row" data-debt-id="${esc(record.id)}">
-          <span class="qa-pay-main">
-            <span class="qa-pay-name">${esc(record.person)}</span>
-            <span class="qa-pay-sub">${esc(meta.label)} · Remaining Rs ${esc(formatNumber(info.remaining))}</span>
-          </span>
-          <span class="qa-pay-amt ${record.kind}">Rs ${esc(formatNumber(info.remaining))}</span>
+          <span class="qa-pay-name">${esc(record.person || '—')}</span>
+          <span class="qa-pay-amt ${record.kind}">${esc(formatNumber(info.remaining))}</span>
         </button>`;
     }).join('');
 
@@ -413,8 +442,9 @@ export async function openQuickAdd({
 
   async function renderSettlementForm(record) {
     const token = ++renderToken;
-    const info = debtInfo(record);
     const meta = KIND_META[record.kind];
+    setView(meta.action, false);
+    const info = debtInfo(record);
     const accounts = withUsed(await listAccounts(), await getAll('transactions'));
     if (!stillCurrent(token)) return;
     let account = accounts[0] || 'Cash';
@@ -422,7 +452,6 @@ export async function openQuickAdd({
 
     const node = el(`
       <form class="qa-form" novalidate aria-label="${esc(meta.action)}">
-        <h3 class="qa-subtitle">${esc(meta.action)}</h3>
         <p class="muted qa-sub">${esc(record.person)} · remaining Rs ${esc(formatNumber(info.remaining))}</p>
 
         <div class="field">
@@ -437,7 +466,7 @@ export async function openQuickAdd({
 
         <div class="field">
           <label class="field-label caps-sm" for="qa-settle-date">Date</label>
-          <input type="date" id="qa-settle-date" value="${esc(todayStr())}" required>
+          ${dateFieldHTML({ id: 'qa-settle-date', value: todayStr() })}
         </div>
 
         <div class="field">
@@ -453,6 +482,7 @@ export async function openQuickAdd({
     `);
 
     body().replaceChildren(node);
+    bindDateFields(node);
     const amountInput = node.querySelector('#qa-settle-amount');
     amountInput.focus({ preventScroll: true });
     amountInput.select();
@@ -511,6 +541,7 @@ export async function openQuickAdd({
       if (mode === 'widget' && onClose) onClose();
     },
     className: 'qa-sheet',
+    backdropClassName: 'qa-backdrop',
   });
   await renderBody();
 }

@@ -5,24 +5,27 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:gravity="center"
-    android:padding="8dp"
-    android:background="@drawable/widget_quick_add_bg"
+    android:background="@android:color/transparent"
+    android:padding="2dp"
     android:contentDescription="@string/quick_add_widget_label">
 
     <ImageView
-        android:layout_width="34dp"
-        android:layout_height="34dp"
-        android:src="@drawable/ic_widget_cashbook"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:src="@drawable/ic_widget_quick_add"
         android:contentDescription="@null" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="2dp"
         android:maxLines="1"
         android:text="@string/quick_add_widget_label"
-        android:textColor="@color/widget_ink"
-        android:textSize="12sp"
-        android:textStyle="bold"
-        android:fontFamily="sans-serif-medium" />
+        android:textColor="@color/widget_label"
+        android:textSize="11sp"
+        android:fontFamily="sans-serif-medium"
+        android:shadowColor="@color/widget_label_shadow"
+        android:shadowDx="0"
+        android:shadowDy="1"
+        android:shadowRadius="3" />
 </LinearLayout>

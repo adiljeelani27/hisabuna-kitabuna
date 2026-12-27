@@ -207,6 +207,35 @@ function render() {
   else if (state.screen === 'debts') renderDebts(screens.debts, state);
 }
 
+function dataSignature() {
+  return JSON.stringify([
+    state.transactions,
+    state.categories,
+    state.accounts,
+    state.debts,
+    state.appName,
+    state.debtsName,
+  ]);
+}
+
+// The home-screen widget runs in its own activity on the same IndexedDB. When
+// this app comes back to the foreground it must pick up entries saved there
+// instead of showing the in-memory state from before the widget opened.
+let resumeSyncing = false;
+async function syncDataOnResume() {
+  if (resumeSyncing) return;
+  resumeSyncing = true;
+  const before = dataSignature();
+  try {
+    await loadData();
+    if (dataSignature() !== before) render();
+  } catch {
+    // Keep the last rendered data if a sync read fails.
+  } finally {
+    resumeSyncing = false;
+  }
+}
+
 async function refresh() {
   await loadData();
   render();
@@ -415,11 +444,6 @@ async function boot() {
       showDrawer(false);
       return;
     }
-    if (e.target.closest('[data-quick-add]')) {
-      showDrawer(false);
-      openQuickAdd({ mode: 'app' });
-      return;
-    }
     if (e.target.closest('[data-transfer]')) {
       showDrawer(false);
       openTransferSheet();
@@ -462,6 +486,7 @@ async function boot() {
     else {
       relockIfNeeded();
       flushPendingCheckin();
+      syncDataOnResume();
     }
   });
   const App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
@@ -470,6 +495,7 @@ async function boot() {
       if (!isActive) { wasBackgrounded = true; return; }
       relockIfNeeded();
       flushPendingCheckin();
+      syncDataOnResume();
       reconcileReminders().catch(() => {});
       reconcileCheckin().catch(() => {});
       reconcileAutoReport().catch(() => {});

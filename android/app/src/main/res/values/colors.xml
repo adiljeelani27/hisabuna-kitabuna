@@ -3,6 +3,9 @@
     <color name="colorPrimary">#FAEED8</color>
     <color name="colorPrimaryDark">#1E1B16</color>
     <color name="colorAccent">#1E7A41</color>
-    <color name="widget_cream">#FAEED8</color>
-    <color name="widget_ink">#1E1B16</color>
+    <color name="widget_bg">#FAEED8</color>
+    <color name="widget_plus">#1E7A41</color>
+    <color name="widget_accent">#BB3A28</color>
+    <color name="widget_label">#FFFFFF</color>
+    <color name="widget_label_shadow">#99000000</color>
 </resources>
