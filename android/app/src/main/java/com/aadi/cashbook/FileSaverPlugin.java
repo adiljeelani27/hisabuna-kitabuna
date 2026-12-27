@@ -2,6 +2,7 @@ package com.aadi.cashbook;
 
 import android.Manifest;
 import android.content.ContentResolver;
+import android.content.ContentUris;
 import android.content.ContentValues;
 import android.database.Cursor;
 import android.net.Uri;
@@ -125,41 +126,63 @@ public class FileSaverPlugin extends Plugin {
         String base64 = call.getString("base64");
         String mimeType = call.getString("mimeType", "application/octet-stream");
         String folder = sanitizeFolder(call.getString("folder"));
+        boolean overwrite = Boolean.TRUE.equals(call.getBoolean("overwrite", false));
         if (fileName == null || fileName.isEmpty() || base64 == null) {
             call.reject("Missing file name or data");
             return;
         }
 
         Uri uri = null;
+        boolean deleteOnError = false;
         try {
             byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
             ContentResolver resolver = getContext().getContentResolver();
             String savedName = fileName;
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ContentValues values = new ContentValues();
-                values.put(MediaStore.Files.FileColumns.DISPLAY_NAME, fileName);
-                values.put(MediaStore.Files.FileColumns.MIME_TYPE, mimeType);
-                values.put(MediaStore.Files.FileColumns.RELATIVE_PATH,
-                        Environment.DIRECTORY_DOCUMENTS + "/" + folder);
-                values.put(MediaStore.Files.FileColumns.IS_PENDING, 1);
-                uri = resolver.insert(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
-                if (uri == null) throw new Exception("Could not create the file");
-
-                try (OutputStream out = resolver.openOutputStream(uri)) {
-                    if (out == null) throw new Exception("Could not open the file");
-                    out.write(bytes);
+                Uri collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+                String relativePath = Environment.DIRECTORY_DOCUMENTS + "/" + folder;
+                if (overwrite) {
+                    uri = findFolderFile(resolver, collection, fileName, relativePath);
                 }
+                if (uri != null) {
+                    // Reuse the existing MediaStore row so a regenerated report
+                    // replaces the exact file instead of adding "name (1).pdf".
+                    try (OutputStream out = resolver.openOutputStream(uri, "wt")) {
+                        if (out == null) throw new Exception("Could not open the file");
+                        out.write(bytes);
+                    }
+                    ContentValues update = new ContentValues();
+                    update.put(MediaStore.Files.FileColumns.MIME_TYPE, mimeType);
+                    update.put(MediaStore.Files.FileColumns.IS_PENDING, 0);
+                    resolver.update(uri, update, null, null);
+                    savedName = displayName(resolver, uri, fileName);
+                } else {
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Files.FileColumns.DISPLAY_NAME, fileName);
+                    values.put(MediaStore.Files.FileColumns.MIME_TYPE, mimeType);
+                    values.put(MediaStore.Files.FileColumns.RELATIVE_PATH, relativePath);
+                    values.put(MediaStore.Files.FileColumns.IS_PENDING, 1);
+                    uri = resolver.insert(collection, values);
+                    if (uri == null) throw new Exception("Could not create the file");
+                    deleteOnError = true;
 
-                values.clear();
-                values.put(MediaStore.Files.FileColumns.IS_PENDING, 0);
-                resolver.update(uri, values, null, null);
-                savedName = displayName(resolver, uri, fileName);
+                    try (OutputStream out = resolver.openOutputStream(uri)) {
+                        if (out == null) throw new Exception("Could not open the file");
+                        out.write(bytes);
+                    }
+
+                    values.clear();
+                    values.put(MediaStore.Files.FileColumns.IS_PENDING, 0);
+                    resolver.update(uri, values, null, null);
+                    savedName = displayName(resolver, uri, fileName);
+                }
             } else {
                 File dir = new File(
                         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), folder);
                 if (!dir.exists() && !dir.mkdirs()) throw new Exception("Could not open Documents");
-                File file = uniqueFile(dir, fileName);
+                File file = overwrite ? new File(dir, fileName) : uniqueFile(dir, fileName);
+                deleteOnError = !file.exists();
                 try (FileOutputStream out = new FileOutputStream(file)) {
                     out.write(bytes);
                 }
@@ -173,11 +196,36 @@ public class FileSaverPlugin extends Plugin {
             result.put("folder", folder);
             call.resolve(result);
         } catch (Exception e) {
-            if (uri != null) {
-                try { getContext().getContentResolver().delete(uri, null, null); } catch (Exception ignored) { }
+            if (uri != null && deleteOnError) {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        getContext().getContentResolver().delete(uri, null, null);
+                    } else {
+                        File failed = new File(uri.getPath());
+                        if (failed.exists()) failed.delete();
+                    }
+                } catch (Exception ignored) { }
             }
             call.reject("Could not save to " + folder + ": " + e.getMessage(), e);
         }
+    }
+
+    // Finds an existing file with this exact name inside Documents/<folder>.
+    // MediaStore keeps RELATIVE_PATH with a trailing slash on most devices, so
+    // match both forms to be safe.
+    private Uri findFolderFile(ContentResolver resolver, Uri collection, String fileName, String relativePath) {
+        String selection = MediaStore.Files.FileColumns.DISPLAY_NAME + "=? AND ("
+                + MediaStore.Files.FileColumns.RELATIVE_PATH + "=? OR "
+                + MediaStore.Files.FileColumns.RELATIVE_PATH + "=?)";
+        String[] args = new String[] { fileName, relativePath + "/", relativePath };
+        try (Cursor cursor = resolver.query(collection,
+                new String[] { MediaStore.Files.FileColumns._ID }, selection, args, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                long id = cursor.getLong(0);
+                return ContentUris.withAppendedId(collection, id);
+            }
+        } catch (Exception ignored) { }
+        return null;
     }
 
     private String sanitizeFolder(String folder) {

@@ -93,6 +93,20 @@ Build order. Tick an item only after its tests pass and it is committed.
       renaming/removing an account updates both sides; included in PDF, Excel
       (Transfers sheet and account formulas) and backup validation/restore.
       Covered by `tests/transfer.test.js` and the `transfer` CDP scenario.
+- [x] 30. Phase 5 - Automatic monthly PDF: at 9:00 PM local time on the last
+      day of each month (and on catch-up at app open/resume after downtime or
+      late entries) the existing offline PDF export is saved as
+      `Documents/Hisabuna Kitabuna/Report-YYYY-MM.pdf`; a month is fingerprinted
+      from its transactions, categories, accounts and ledger name, so the same
+      data is never saved twice and a late entry or edit rewrites that month's
+      exact file through `saveToFolder({ overwrite: true })`. Android uses the
+      `MonthlyReport` plugin, a `PendingIntent.getActivity` alarm to the hidden
+      translucent `AutoReportActivity`, boot re-arm, and one stable notification
+      per month after saving; no extra permission beyond existing notifications
+      and exact alarms (storage only pre-Android 10 as before). Settings has the
+      Monthly report section with Auto monthly PDF switch and Last auto report
+      date. Covered by `tests/auto-report.test.js` and the `autoreport` CDP
+      scenario; native debug/release builds verified.
 
 ## Release
 - [x] Debug APK -> release/Cashbook-debug.apk

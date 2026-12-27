@@ -36,6 +36,16 @@
             android:theme="@style/AppTheme.Translucent"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".AutoReportActivity"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/AppTheme.Translucent" />
+
         <receiver
             android:name=".QuickAddWidgetProvider"
             android:exported="true"

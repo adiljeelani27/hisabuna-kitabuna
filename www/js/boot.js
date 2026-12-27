@@ -18,5 +18,12 @@
         if (r && r.mode === 'widget') document.documentElement.classList.add('quick-add-mode');
       }).catch(function () {});
     }
+    // Keep the hidden monthly-report activity invisible even before boot ends.
+    var mr = cap && cap.Plugins && cap.Plugins.MonthlyReport;
+    if (mr && mr.getLaunchMode) {
+      mr.getLaunchMode().then(function (r) {
+        if (r && r.mode === 'scheduled') document.documentElement.classList.add('auto-report-mode');
+      }).catch(function () {});
+    }
   } catch (e) { /* browser preview */ }
 })();

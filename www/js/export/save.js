@@ -66,7 +66,7 @@ export async function saveFile({ fileName, blob }) {
 
 // Saves into Documents/<folder> on Android; falls back to a normal browser
 // download on the web.
-export async function saveToFiles({ fileName, blob, folder = EXPORT_FOLDER }) {
+export async function saveToFiles({ fileName, blob, folder = EXPORT_FOLDER, overwrite = false }) {
   const { native, saver } = nativePlugins();
 
   if (native && saver && saver.saveToFolder) {
@@ -76,6 +76,7 @@ export async function saveToFiles({ fileName, blob, folder = EXPORT_FOLDER }) {
       base64,
       mimeType: blob.type || 'application/octet-stream',
       folder,
+      overwrite,
     });
     return {
       where: 'files',

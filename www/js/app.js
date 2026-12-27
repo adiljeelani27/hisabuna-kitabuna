@@ -22,6 +22,9 @@ import { renderDebts, openDebtDetail, prepareDebtFromNotification, fitCardAmount
 import { openQuickAdd } from './quick-add.js';
 import { openTransferSheet } from './screens/transfer.js';
 import { quickAddLaunchMode, closeQuickAddWidget } from './widget.js';
+import {
+  runAutoMonthlyReport, reconcileAutoReport, monthlyReportLaunchMode, finishMonthlyReportActivity,
+} from './auto-report.js';
 import { hasPin, promptPin, verifyPin } from './pin.js';
 
 const state = {
@@ -211,6 +214,8 @@ async function refresh() {
   reconcileReminders().catch(() => {});
   // Re-arm the daily check-in from the saved time (safe to call repeatedly).
   reconcileCheckin().catch(() => {});
+  // Keep the automatic monthly report alarm armed/disabled to match Settings.
+  reconcileAutoReport().catch(() => {});
 }
 
 function showScreen(name) {
@@ -297,6 +302,22 @@ async function lockApp() {
 
 async function boot() {
   applyTheme();
+  // Hidden host opened by the monthly alarm: generate the due report, re-arm
+  // the next month and finish without showing the app.
+  const autoMode = await monthlyReportLaunchMode();
+  if (autoMode === 'scheduled') {
+    document.documentElement.classList.add('auto-report-mode');
+    await init();
+    try {
+      await runAutoMonthlyReport();
+      await reconcileAutoReport();
+    } catch {
+      // Next app open catches up if the file could not be saved.
+    }
+    await finishMonthlyReportActivity();
+    document.documentElement.dataset.ready = '1';
+    return;
+  }
   const launchMode = await quickAddLaunchMode();
   if (launchMode === 'widget') {
     document.documentElement.classList.add('quick-add-mode');
@@ -322,6 +343,12 @@ async function boot() {
   applyBrand();
   if (await hasPin()) await lockApp();
   await refresh();
+  // Catch up any report missed while the phone was off or the app was closed.
+  runAutoMonthlyReport()
+    .then((result) => {
+      if (result && result.ran && state.screen === 'settings') render();
+    })
+    .catch(() => {});
 
   const openFromNotification = async (recordId) => {
     const record = await prepareDebtFromNotification(recordId, state);
@@ -445,9 +472,16 @@ async function boot() {
       flushPendingCheckin();
       reconcileReminders().catch(() => {});
       reconcileCheckin().catch(() => {});
-      // A "Yes, saved" tap in the notification shade happened while the app
-      // was away; refresh the status if Settings is the visible screen.
-      if (state.screen === 'settings') render();
+      reconcileAutoReport().catch(() => {});
+      // Catch up a late entry or month-end that happened while the app was away,
+      // then refresh the status if Settings is the visible screen.
+      runAutoMonthlyReport()
+        .then(() => {
+          if (state.screen === 'settings') render();
+        })
+        .catch(() => {
+          if (state.screen === 'settings') render();
+        });
     });
     App.addListener('backButton', ({ canGoBack }) => {
       if (sectionMenu) { closeSectionMenu(); return; }

@@ -14,14 +14,20 @@ whole rupees.
   the only thing that touches the cashbook balance.
 - **Sorting** — date & time, amount, type, payment status, account, category,
   due date and name. Newest first by default; sorting never changes a record.
-- **Accounts** — Cash plus user-named accounts (bank/wallet). The balance card
-  opens a read-only breakdown; Sidebar → Accounts adds, renames and deletes.
+- **Accounts** – Cash plus user-named accounts (bank/wallet). The balance card
+  opens a read-only breakdown with a derived "Left" per account; Sidebar →
+  Accounts adds, renames and deletes. Sidebar → Transfer moves money between
+  accounts without counting as income or expense.
+- **Quick Add** – one popup for Expense, Income, Payable, Receivable and Record
+  Payment, plus a 1×1 home-screen Quick Add widget that opens the same sheet.
 - **Reminders** — due-date alarms and a daily "Today's transactions saved?"
   check-in (at most three hourly nudges), through AlarmManager. No push service,
   no network.
 - **Reports** — monthly comparison, PDF and Excel export (live formulas) for a
   chosen From/To date range, then Save to Files (`Documents/Hisabuna Kitabuna`)
-  or Share.
+  or Share. Each month's report is also saved automatically as
+  `Report-YYYY-MM.pdf` on the last evening of the month, with catch-up for
+  missed months and late entries.
 - **Backup & restore** — one JSON file; restore replaces everything.
 - **PIN lock** — salted hash only.
 - **Themes** — light and dark; PDF and Excel are always light.
@@ -86,10 +92,11 @@ node scripts/serve.cjs          # terminal 1
 node scripts/cdp.cjs sort       # terminal 2
 ```
 
-Scenarios: `smoke`, `sections`, `flow`, `categories`, `accounts`, `exports`,
-`debts`, `duechips`, `drawer`, `searchall`, `sort`, `hold`, `checkin`,
-`screens`, `offline`. They print their results as JSON; they are a development
-aid, not a pass/fail gate.
+Scenarios: `smoke`, `sections`, `flow`, `categories`, `accounts`, `left`,
+`exports`, `debts`, `duechips`, `drawer`, `searchall`, `sort`, `hold`,
+`checkin`, `quickadd`, `widget`, `transfer`, `autoreport`, `screens`, `offline`.
+They print their results as JSON; they are a development aid, not a pass/fail
+gate.
 
 ## Project layout
 

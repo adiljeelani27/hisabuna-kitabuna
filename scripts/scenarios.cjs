@@ -2717,6 +2717,289 @@ const scenarios = {
       })()`);
     },
   },
+
+  // Phase 5: automatic monthly PDF. Stubs the native MonthlyReport/FileSaver
+  // bridges, exercises month-end due logic, late-entry overwrites, Settings
+  // toggle and the hidden scheduled-activity boot path.
+  autoreport: {
+    colorScheme: 'light',
+    async run({ evaluate, send }) {
+      const stubSource = `
+        (function () {
+          var mode = 'app';
+          try { mode = localStorage.getItem('__autoReportMode') || 'app'; } catch (e) {}
+          window.__autoStub = { saved: [], notifications: [], configs: [], finished: 0, mode: mode };
+          window.Capacitor = {
+            isNativePlatform: function () { return true; },
+            getPlatform: function () { return 'android'; },
+            Plugins: {
+              MonthlyReport: {
+                configure: async function (o) { window.__autoStub.configs.push(o); return { nextAt: 4242 }; },
+                getLaunchMode: async function () { return { mode: window.__autoStub.mode }; },
+                notifySaved: async function (o) { window.__autoStub.notifications.push(o); return {}; },
+                finish: async function () { window.__autoStub.finished++; return {}; }
+              },
+              FileSaver: {
+                saveToFolder: async function (o) {
+                  window.__autoStub.saved.push(o);
+                  return { uri: 'content://test/' + o.fileName, fileName: o.fileName, folder: o.folder };
+                }
+              }
+            }
+          };
+        })();
+      `;
+      await send('Page.addScriptToEvaluateOnNewDocument', { source: stubSource });
+      await send('Page.reload');
+      await new Promise((r) => setTimeout(r, 1600));
+
+      const out = await evaluate(`(async () => {
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const out = {};
+        const ready = async () => {
+          for (let i = 0; i < 80; i++) {
+            if (document.documentElement.dataset.ready === '1') return true;
+            await wait(100);
+          }
+          return false;
+        };
+        const db = await import('./js/db.js');
+        const accountsMod = await import('./js/accounts.js');
+        const monthly = await import('./js/monthly-report.js');
+        const auto = await import('./js/auto-report.js');
+        const stub = window.__autoStub;
+        const cleanSave = (s) => ({
+          fileName: s.fileName,
+          folder: s.folder,
+          overwrite: s.overwrite,
+          mimeType: s.mimeType,
+          pdfHeader: atob(String(s.base64 || '').slice(0, 8)),
+          base64Len: String(s.base64 || '').length,
+        });
+        const clearStub = () => {
+          stub.saved.length = 0;
+          stub.notifications.length = 0;
+          stub.configs.length = 0;
+          stub.finished = 0;
+        };
+        const run = async (now) => {
+          const beforeS = stub.saved.length;
+          const beforeN = stub.notifications.length;
+          const r = await auto.runAutoMonthlyReport({ now });
+          return {
+            r,
+            added: stub.saved.slice(beforeS).map(cleanSave),
+            notes: stub.notifications.slice(beforeN),
+          };
+        };
+
+        out.ready = await ready();
+        await wait(1300);
+        clearStub();
+        await db.setSetting('autoMonthlyReport', { enabled: true, lastSavedAt: 0, lastFile: '', lastMonth: '', signatures: {} });
+        await db.setSetting('accounts', ['Cash', 'Bank']);
+
+        const cats = await db.getAll('categories');
+        const salary = cats.find(c => c.name === 'Salary');
+        const groceries = cats.find(c => c.name === 'Groceries');
+        const seed = (type, amount, date, createdAt, categoryId) => ({
+          id: 'ar-' + date + '-' + createdAt, type, amount, account: 'Cash',
+          date, createdAt, categoryId, note: '',
+        });
+        for (const row of [
+          seed('income', 5000, '2026-11-05', 1, salary.id),
+          seed('expense', 1200, '2026-11-20', 2, groceries.id),
+          seed('income', 7000, '2026-12-03', 3, salary.id),
+          seed('expense', 900, '2026-12-10', 4, groceries.id),
+        ]) await db.add('transactions', row);
+
+        // Dec 1 10:00 -> November is due.
+        const s1 = await run(new Date(2026, 11, 1, 10, 0));
+        const settings1 = await auto.getAutoReportSettings();
+        const sigState = {
+          transactions: await db.getAll('transactions'),
+          categories: await db.getAll('categories'),
+          accounts: await accountsMod.listAccounts(),
+          appName: 'Cashbook',
+        };
+        out.first = {
+          r: s1.r,
+          added: s1.added,
+          notes: s1.notes,
+          lastMonth: settings1.lastMonth,
+          lastFile: settings1.lastFile,
+          lastSavedAtPositive: settings1.lastSavedAt > 0,
+          label: monthly.lastAutoReportLabel(settings1),
+          labelOk: /^\\d{2} [A-Z][a-z]{2} \\d{4}$/.test(monthly.lastAutoReportLabel(settings1)),
+          signatureMatches: settings1.signatures['2026-11'] === monthly.reportSignature('2026-11', sigState),
+        };
+
+        // Same data, same moment -> no duplicate.
+        out.rerun = await run(new Date(2026, 11, 1, 10, 0));
+
+        // After 9 PM on Dec 31 -> December is saved.
+        out.december = await run(new Date(2026, 11, 31, 21, 30));
+
+        // Late December entry on Jan 2 -> only December is updated in place.
+        await db.add('transactions', seed('expense', 300, '2026-12-30', 5, groceries.id));
+        out.lateDec = await run(new Date(2027, 0, 2, 9, 0));
+
+        // Late November entry on Jan 3 -> only November is updated.
+        await db.add('transactions', seed('expense', 150, '2026-11-29', 6, groceries.id));
+        out.lateNov = await run(new Date(2027, 0, 3, 9, 0));
+
+        // Disabled setting skips saving and disarms the alarm.
+        await auto.saveAutoReportSettings({ enabled: false });
+        clearStub();
+        out.off = {
+          run: await run(new Date(2027, 1, 1, 9, 0)),
+          saved: stub.saved.length,
+          notes: stub.notifications.length,
+        };
+        await auto.reconcileAutoReport();
+        out.off.configure = stub.configs[stub.configs.length - 1];
+
+        // Re-enable, helpers, schedule configuration.
+        await auto.saveAutoReportSettings({ enabled: true });
+        clearStub();
+        out.reconcile = await auto.reconcileAutoReport();
+        out.reconcileConfig = stub.configs[stub.configs.length - 1];
+        stub.mode = 'scheduled';
+        out.modeScheduled = await auto.monthlyReportLaunchMode();
+        await auto.finishMonthlyReportActivity();
+        out.finished = stub.finished;
+        stub.mode = 'app';
+        out.modeApp = await auto.monthlyReportLaunchMode();
+
+        // Prepare a late entry in the real current due month for the hidden
+        // scheduled-activity boot test after reload.
+        const dueMonth = monthly.latestDueMonth(new Date());
+        const beforeAdd = await auto.getAutoReportSettings();
+        out.scheduledMonth = dueMonth;
+        out.scheduledUpdated = Boolean(beforeAdd.signatures[dueMonth]);
+        await db.add('transactions', {
+          id: 'ar-late-scheduled', type: 'expense', amount: 275, account: 'Cash',
+          date: dueMonth + '-15', createdAt: 7, categoryId: groceries.id, note: '',
+        });
+        try { localStorage.setItem('__autoReportMode', 'scheduled'); } catch (e) {}
+        return out;
+      })()`);
+
+      // Hidden AutoReportActivity boot path.
+      await send('Page.reload');
+      await new Promise((r) => setTimeout(r, 2200));
+      out.scheduledBoot = await evaluate(`(async () => {
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        for (let i = 0; i < 80; i++) {
+          if (document.documentElement.dataset.ready === '1') break;
+          await wait(100);
+        }
+        await wait(700);
+        const stub = window.__autoStub;
+        const auto = await import('./js/auto-report.js');
+        const settings = await auto.getAutoReportSettings();
+        const appNode = document.querySelector('.app');
+        const result = {
+          ready: document.documentElement.dataset.ready,
+          autoModeClass: document.documentElement.classList.contains('auto-report-mode'),
+          saved: stub.saved.map(s => ({ fileName: s.fileName, folder: s.folder, overwrite: s.overwrite, pdfHeader: atob(String(s.base64 || '').slice(0, 8)) })),
+          notifications: stub.notifications,
+          finished: stub.finished,
+          configs: stub.configs,
+          lastMonth: settings.lastMonth,
+          lastFile: settings.lastFile,
+          appDisplay: appNode ? getComputedStyle(appNode).display : 'missing',
+        };
+        try { localStorage.setItem('__autoReportMode', 'app'); } catch (e) {}
+        return result;
+      })()`);
+
+      // Reload normally and exercise the Settings section.
+      await send('Page.reload');
+      await new Promise((r) => setTimeout(r, 1800));
+      out.settingsUi = await evaluate(`(async () => {
+        const wait = (ms) => new Promise(r => setTimeout(r, ms));
+        const auto = await import('./js/auto-report.js');
+        const monthly = await import('./js/monthly-report.js');
+        const db = await import('./js/db.js');
+        const stub = window.__autoStub;
+        const out = {};
+        for (let i = 0; i < 80; i++) {
+          if (document.documentElement.dataset.ready === '1') break;
+          await wait(100);
+        }
+        await wait(400);
+        document.querySelector('#btn-menu').click();
+        await wait(150);
+        document.querySelector('[data-nav="settings"]').click();
+        await wait(450);
+        const readRows = () => {
+          const heads = [...document.querySelectorAll('#screen-settings .caps-sm')];
+          const head = heads.find(n => n.textContent.trim().toLowerCase() === 'monthly report');
+          const list = head ? head.nextElementSibling : null;
+          return {
+            hasSection: Boolean(head),
+            rows: list ? [...list.querySelectorAll('.list-title')].map(n => n.innerText.trim()) : [],
+            checked: Boolean(document.querySelector('#auto-report-enabled')?.checked),
+            last: document.querySelector('#auto-report-last')?.innerText.trim() || '',
+          };
+        };
+        out.initial = readRows();
+        const initialSettings = await auto.getAutoReportSettings();
+        out.initial.lastExpected = monthly.lastAutoReportLabel(initialSettings);
+        out.initial.neverBefore = initialSettings.lastSavedAt === 0;
+        out.toast = document.querySelector('#toast').innerText.trim();
+
+        // Turn off: no files saved, alarm disarmed, label stays.
+        const beforeOffSaved = stub.saved.length;
+        const beforeOffNotes = stub.notifications.length;
+        document.querySelector('#auto-report-enabled').click();
+        await wait(600);
+        out.offUi = {
+          ...readRows(),
+          enabled: (await auto.getAutoReportSettings()).enabled,
+          savedAdded: stub.saved.length - beforeOffSaved,
+          notesAdded: stub.notifications.length - beforeOffNotes,
+          config: stub.configs[stub.configs.length - 1],
+          toast: document.querySelector('#toast').innerText.trim(),
+        };
+
+        // Add a late entry in the real current due month, then turn on: the
+        // catch-up save runs immediately and the label updates.
+        const dueMonth = monthly.latestDueMonth(new Date());
+        const cats = await db.getAll('categories');
+        const groceries = cats.find(c => c.name === 'Groceries');
+        await db.add('transactions', {
+          id: 'ar-late-ui', type: 'expense', amount: 425, account: 'Cash',
+          date: dueMonth + '-16', createdAt: 8, categoryId: groceries.id, note: '',
+        });
+        const beforeOnSaved = stub.saved.length;
+        const beforeOnNotes = stub.notifications.length;
+        document.querySelector('#auto-report-enabled').click();
+        await wait(900);
+        const afterSettings = await auto.getAutoReportSettings();
+        out.onUi = {
+          ...readRows(),
+          enabled: afterSettings.enabled,
+          lastMonth: afterSettings.lastMonth,
+          lastExpected: monthly.lastAutoReportLabel(afterSettings),
+          savedAdded: stub.saved.length - beforeOnSaved,
+          savedFile: stub.saved[stub.saved.length - 1]?.fileName,
+          savedOverwrite: stub.saved[stub.saved.length - 1]?.overwrite,
+          notesAdded: stub.notifications.length - beforeOnNotes,
+          config: stub.configs[stub.configs.length - 1],
+          toast: document.querySelector('#toast').innerText.trim(),
+        };
+
+        const head = [...document.querySelectorAll('#screen-settings .caps-sm')]
+          .find(n => n.textContent.trim().toLowerCase() === 'monthly report');
+        if (head) head.scrollIntoView({ block: 'start' });
+        await wait(150);
+        return out;
+      })()`);
+      return out;
+    },
+  },
 };
 
 module.exports = { scenarios };

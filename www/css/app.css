@@ -1005,6 +1005,13 @@ html.quick-add-mode body { background: transparent !important; }
 html.quick-add-mode .app,
 html.quick-add-mode .drawer,
 html.quick-add-mode .lock { display: none !important; }
+html.auto-report-mode,
+html.auto-report-mode body { background: transparent !important; }
+html.auto-report-mode .app,
+html.auto-report-mode .drawer,
+html.auto-report-mode .lock,
+html.auto-report-mode .sheet-backdrop,
+html.auto-report-mode #toast { display: none !important; }
 
 /* Background monthly report runner activity never shows the UI. */
 html.auto-report,

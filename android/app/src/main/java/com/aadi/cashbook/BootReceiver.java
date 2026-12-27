@@ -25,6 +25,8 @@ public class BootReceiver extends BroadcastReceiver {
         // The daily check-in owns its own prefs/alarms; rebuild it from the
         // saved time instead of replaying slot rows (which may already be past).
         CheckinScheduler.restore(context);
+        // Re-arm the monthly report alarm for the next month end unless off.
+        MonthlyReportScheduler.restore(context);
 
         SharedPreferences store = ReminderScheduler.prefs(context);
         for (String stored : new ArrayList<>(store.getAll().keySet())) {

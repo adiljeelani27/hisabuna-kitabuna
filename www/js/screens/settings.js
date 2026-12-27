@@ -16,6 +16,10 @@ import {
   getCheckinSettings, saveCheckinSettings, reconcileCheckin, checkinSupported,
   getCheckinStatus, markCheckinSaved, formatCheckinTime,
 } from '../checkin.js';
+import {
+  getAutoReportSettings, saveAutoReportSettings, reconcileAutoReport, runAutoMonthlyReport,
+} from '../auto-report.js';
+import { lastAutoReportLabel } from '../monthly-report.js';
 
 export async function renderSettings(root, state) {
   const pinOn = await hasPin();
@@ -40,6 +44,7 @@ export async function renderSettings(root, state) {
     : checkinStatus.saved ? `Saved today${checkinSavedAt ? ` at ${checkinSavedAt}` : ''}`
     : !checkin.enabled ? 'Off'
     : 'Not confirmed yet';
+  const autoReport = await getAutoReportSettings();
 
   root.innerHTML = `
     <h1 class="page-title">Settings</h1>
@@ -73,6 +78,22 @@ export async function renderSettings(root, state) {
           <div class="list-title">Accounts</div>
         </div>
         <button class="btn btn-ghost" style="height:40px;padding:0 16px" id="accounts-manage">Manage</button>
+      </li>
+    </ul>
+
+    <div class="caps-sm" style="margin:26px 0 8px">Monthly report</div>
+    <ul class="list">
+      <li class="list-row">
+        <div class="grow">
+          <div class="list-title">Auto monthly PDF</div>
+        </div>
+        <input type="checkbox" class="switch-check" id="auto-report-enabled" aria-label="Auto monthly PDF" ${autoReport.enabled ? 'checked' : ''}>
+      </li>
+      <li class="list-row">
+        <div class="grow">
+          <div class="list-title">Last auto report</div>
+        </div>
+        <span class="muted" id="auto-report-last">${esc(lastAutoReportLabel(autoReport))}</span>
       </li>
     </ul>
 
@@ -194,6 +215,23 @@ export async function renderSettings(root, state) {
       return;
     }
     openWidgetStepsSheet().catch(() => toast('Could not open steps'));
+  });
+
+  root.querySelector('#auto-report-enabled').addEventListener('change', async (e) => {
+    const enabled = e.target.checked;
+    await saveAutoReportSettings({ enabled });
+    if (enabled) {
+      const perm = await notificationPermission();
+      if (perm === 'prompt' || perm === 'prompt-with-rationale') {
+        try { await askNotificationPermission(); } catch { /* optional */ }
+      }
+    }
+    await reconcileAutoReport();
+    if (enabled) {
+      try { await runAutoMonthlyReport(); } catch { /* retry on next open */ }
+    }
+    toast(enabled ? 'Auto monthly PDF on' : 'Auto monthly PDF off');
+    renderSettings(root, state);
   });
 
   // One rename sheet for both sections; the official app name is untouched.
